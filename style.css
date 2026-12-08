@@ -109,6 +109,10 @@ main{min-height:100vh}
 #player::before{display:none}
 #pwrap{flex:1;min-height:0}
 #pwrap movi-player{width:100%;height:100%;display:block}
+/* Player chrome in plain white instead of the engine's violet: played bar, handle, badges, selected rows. */
+#pwrap movi-player{--movi-primary:#fff;--movi-primary-light:#fff;--movi-primary-dark:rgba(255,255,255,.7);--movi-brand-fill:#fff;--movi-accent:#fff;--movi-accent-light:#fff;--movi-gradient:#fff}
+/* While the film loads there is nothing to adjust: only the title shows (Esc / Back still close the player). */
+#player.loading .ptop > :not(#ptitle){visibility:hidden;pointer-events:none}
 .box{max-width:560px;margin:16vh auto;background:rgba(28,28,34,.9);padding:30px;border-radius:20px;border:1px solid rgba(255,255,255,.1);width:calc(100% - 32px)}
 .box h2{margin-top:0}
 .box p{color:var(--muted)}

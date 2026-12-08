@@ -1,5 +1,5 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=145';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=145';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=146';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=146';
 // CoFilm: OneDrive share link -> poster wall -> in-browser playback (Movi Player)
 const BADGER_APP = '5cbed6ac-a083-4e14-b191-b4ba07653de2';
 const API = 'https://my.microsoftpersonalcontent.com/_api/v2.0';
@@ -493,6 +493,16 @@ const shiftSubs = delta => setSubDelay((Number(player?.subtitleDelay) || 0) + de
 function keepFullscreenUpright(el) {
   el.updatePseudoFsRotation = function () { this.classList.remove('movi-pseudo-fs-rotate'); };
 }
+// White player chrome: the engine's own CSS variables are set from style.css. The one spot that breaks with a white
+// theme is a settings switch that is on (white knob on a white fill), so its knob turns dark inside the shadow root.
+function monoPlayerTheme(el) {
+  const root = el?.shadowRoot;
+  if (!root || root.querySelector('style[data-cofilm]')) return;
+  const st = document.createElement('style');
+  st.dataset.cofilm = '';
+  st.textContent = '.movi-settings-switch.is-on .movi-settings-knob{background:#111}';
+  root.appendChild(st);
+}
 async function play(fileId, restart) {
   const hit = fileOf(fileId);
   if (!hit) return;
@@ -502,6 +512,7 @@ async function play(fileId, restart) {
   $('#ptitle').textContent = title(it);
   $('#psubv').textContent = fmtSubDelay(subDelayOf(f.id));
   const wrap = $('#pwrap');
+  $('#player').classList.add('loading');                         // header shows only the title until the film plays
   wrap.innerHTML = `<div class="ploading"${it.meta?.background ? ` style="background-image:url('${esc(it.meta.background)}')"` : ''}><span class="pspinner" aria-label="Loading"></span></div>`;
   $('#player').hidden = false; document.body.style.overflow = 'hidden'; wakePlayerBar(); requestAnimationFrame(applyGlass);   // build the glass lens now that the button has a size
   if (!history.state?.player) history.pushState({ player: true }, '', location.href);  // Back closes the player
@@ -534,12 +545,13 @@ async function play(fileId, restart) {
   if (current?.f !== f) return;
   // Keep the artwork + spinner over the engine until the first frame plays (the canvas is black until then).
   const veil = wrap.querySelector('.ploading');
-  const lift = () => { veil?.classList.add('done'); setTimeout(() => veil?.remove(), 400); };
+  const lift = () => { $('#player').classList.remove('loading'); veil?.classList.add('done'); setTimeout(() => veil?.remove(), 400); };
   player.addEventListener('playing', lift, { once: true });
   player.addEventListener('error', lift, { once: true });
   setTimeout(lift, 20000);                                       // never leave it covering the player
   wrap.prepend(player);
   watchPlayerGlass(player);
+  monoPlayerTheme(player);
   const odSrc = new ODSource(f, async () => { await load(true); return fileOf(f.id)?.f.url || null; }, { resumeAt: startAt });
   player.addEventListener('playing', () => { odSrc.holdAhead = false; }, { once: true });
   player.addEventListener('playing', wakePlayerBar);          // start the hide countdown when playback (re)starts
@@ -629,7 +641,7 @@ function closePlayer(fromHistory) {
   clearInterval(saveTimer);
   try { player?.pause(); } catch {}
   $('#pwrap').innerHTML = ''; player = null; current = null;
-  clearTimeout(playerIdleTimer); $('#player').classList.remove('idle'); unwatchPlayerGlass();
+  clearTimeout(playerIdleTimer); $('#player').classList.remove('idle', 'loading'); unwatchPlayerGlass();
   $('#player').hidden = true; document.body.style.overflow = '';
   render();
 }
