@@ -417,7 +417,7 @@ body{overflow-x:clip}
 .g-card-poster{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none}
 .g-card-fallback{display:flex;align-items:center;justify-content:center;height:100%;padding:6px;font-size:10px;font-weight:600;text-align:center;color:rgba(255,255,255,.75);line-height:1.2}
 .g-dust{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:999px;background:rgba(255,255,255,.55);box-shadow:0 0 10px rgba(255,255,255,.35);pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}
-/* Movies: the poster helix (default view). Every film hangs on one string that winds down a 3D helix, oldest first. */
+/* Movies: the poster helix (default view). Every film hangs on one string that winds down a 3D helix, newest first. */
 .movies-helix{width:100%}
 html:has(.movies-page--helix){overflow:hidden}
 .movies-page--helix .movies-stage{min-height:0}

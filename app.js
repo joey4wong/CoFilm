@@ -1,5 +1,5 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=144';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=144';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=145';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=145';
 // CoFilm: OneDrive share link -> poster wall -> in-browser playback (Movi Player)
 const BADGER_APP = '5cbed6ac-a083-4e14-b191-b4ba07653de2';
 const API = 'https://my.microsoftpersonalcontent.com/_api/v2.0';
@@ -942,7 +942,7 @@ function viewMovies() {
   const viewResolved = view;
   const slice = moviePageSlice(filtered, viewResolved.page);
   const pool = all.filter(it => posterOf(it) || it.files[0]?.thumb);
-  const helixItems = helixOrder(pool, yearOf);   // every film, oldest first
+  const helixItems = helixOrder(pool, yearOf);   // every film, newest first
   const helixKeys = helixItems.map(it => it.key).join(',');
   // posters arrive while the library loads: a change of poster must rebuild the helix, not keep the old DOM
   let helixSig = 0; for (const ch of helixItems.map(it => posterOf(it) || it.files[0]?.thumb || '').join('|')) helixSig = (helixSig * 31 + ch.charCodeAt(0)) | 0;
