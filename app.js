@@ -1,8 +1,11 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=147';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=147';
-// CoFilm: OneDrive share link -> poster wall -> in-browser playback (Movi Player)
-const BADGER_APP = '5cbed6ac-a083-4e14-b191-b4ba07653de2';
-const API = 'https://my.microsoftpersonalcontent.com/_api/v2.0';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=148';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=148';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=148';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=148';
+const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
+const graph = createGraph(auth.getAccessToken);
+const odGet = graph.get;
+let signedIn = false;
 const META = 'https://v3-cinemeta.strem.io';
 const LS = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -41,55 +44,6 @@ function pruneStorage() {
   }
 }
 
-// ---------- OneDrive (anonymous share access) ----------
-function shareId(link) {
-  const b64 = btoa(unescape(encodeURIComponent(link.trim())));
-  return 'u!' + b64.replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-}
-let tokenRequest = null;
-async function token(force) {
-  const c = LS.get('od:token');
-  if (!force && c && Date.parse(c.exp) - Date.now() > 3600e3) return c.token;
-  // Share one request between callers (startup, unlock, listing) instead of racing several.
-  return tokenRequest ||= (async () => {
-    try {
-      const r = await fetch('https://api-badgerp.svc.ms/v1.0/token', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appId: BADGER_APP }),
-      });
-      if (!r.ok) throw new Error('Could not get access token ' + r.status);
-      const j = await r.json();
-      LS.set('od:token', { token: j.token, exp: j.expiryTimeUtc });
-      return j.token;
-    } finally { tokenRequest = null; }
-  })();
-}
-async function odGet(url, retry = true) {
-  const r = await fetch(url, { headers: { Authorization: 'Badger ' + await token(), Prefer: 'autoredeem' } });
-  if (r.status === 401 && retry) { await token(true); return odGet(url, false); }
-  if (!r.ok) throw new Error('OneDrive returned ' + r.status);
-  return r.json();
-}
-const FILE_FIELDS = 'id,name,size,createdDateTime,lastModifiedDateTime,file,folder,video,parentReference,@content.downloadUrl';
-async function walkShare(link, query) {
-  const out = [];
-  async function walk(url, path, depth) {
-    let next = url;
-    while (next) {
-      const j = await odGet(next);
-      const sub = [];
-      for (const c of j.value || []) {
-        if (c.folder && depth < 4) {
-          const d = c.parentReference?.driveId;
-          sub.push(walk(`${API}/drives/${d}/items/${c.id}/children?$top=500&${query}`, path.concat(c.name), depth + 1).catch(e => console.warn('subfolder read failed', c.name, e)));
-        } else if (c.file) { c.__path = path; out.push(c); }
-      }
-      await Promise.all(sub);                                   // read subfolders in parallel
-      next = j['@odata.nextLink'];
-    }
-  }
-  await walk(`${API}/shares/${shareId(link)}/driveitem/children?$top=500&${query}`, [], 0);
-  return out;
-}
 // Building thumbnails makes OneDrive answer ~30% slower (measured median 1.07 s vs 0.73 s), so the listing has none.
 // A still is only needed where TMDB has no poster; those few are asked for one by one afterwards.
 const stillOf = f => f.thumbnails?.[0]?.large?.url || f.thumbnails?.[0]?.medium?.url;
@@ -257,8 +211,8 @@ function buildItems(files) {
     const p = parseName(v.name);
     if (p.kind === 'series') continue;                           // TV episodes in OneDrive are ignored
     const k = p.kind + ':' + keyOf(p);
-    const file = { id: v.id, name: v.name, size: v.size, url: v['@content.downloadUrl'], added: Date.parse(v.lastModifiedDateTime || v.createdDateTime),
-      video: v.video, thumb: stillOf(v), subs: findSubs(v).map(s => ({ name: s.name, url: s['@content.downloadUrl'] })) };
+    const file = { id: v.id, name: v.name, size: v.size, added: Date.parse(v.lastModifiedDateTime || v.createdDateTime),
+      video: v.video, thumb: stillOf(v), subs: findSubs(v).map(s => ({ id: s.id, name: s.name })) };
     if (!map.has(k)) map.set(k, { key: k, parsed: p, files: [], added: 0 });
     const it = map.get(k);
     it.files.push(file);
@@ -270,19 +224,19 @@ function buildItems(files) {
 
 let loading = false;
 function saveFiles(files) {
-  LS.set('od:files', files.map(f => ({
-    id: f.id, name: f.name, size: f.size, '@content.downloadUrl': f['@content.downloadUrl'],
+  sessionStorage.setItem('cofilm:files', JSON.stringify(files.map(f => ({
+    id: f.id, name: f.name, size: f.size,
     createdDateTime: f.createdDateTime, lastModifiedDateTime: f.lastModifiedDateTime,
     video: f.video && { width: f.video.width, height: f.video.height, fourCC: f.video.fourCC },
     file: f.file && { mimeType: f.file.mimeType }, thumbnails: stillOf(f) ? [{ large: { url: stillOf(f) } }] : undefined,
     parentReference: f.parentReference?.driveId ? { driveId: f.parentReference.driveId } : undefined,
-  })));
-  LS.set('od:listedAt', Date.now());
+    __path: f.__path,
+  }))));
+  sessionStorage.setItem('cofilm:listedAt', Date.now());
 }
 async function applyFiles(files, { refreshMetadata = true } = {}) {
   const old = new Map(state.items.map(it => [it.key, it.meta]));
   const before = state.items.length;
-  state.listedAt = LS.get('od:listedAt');
   state.items = buildItems(files);
   state.byKey = new Map(state.items.map(it => [it.key, it]));
   state.byFile = new Map(state.items.flatMap(it => it.files.map(f => [f.id, { it, f }])));
@@ -302,14 +256,13 @@ async function applyFiles(files, { refreshMetadata = true } = {}) {
   return state.items.length - before;
 }
 async function load(force) {
-  const link = LS.get('od:link');
-  if (!link) { if (!autoUnlock) openSetup(); return; }
+  if (!signedIn) { openSetup(); return; }
   if (loading) return; loading = true;
   try {
-    const cached = LS.get('od:files');
+    const cached = JSON.parse(sessionStorage.getItem('cofilm:files') || 'null');
     if (cached && !state.items.length && !force) await applyFiles(cached, { refreshMetadata: false });
     else if (!cached) toast('Loading OneDrive…');
-    const files = await walkShare(link, '$select=' + FILE_FIELDS);
+    const files = await graph.listFilms();
     const known = new Map((cached || []).map(f => [f.id, f.thumbnails]));
     for (const f of files) if (!f.thumbnails && known.get(f.id)) f.thumbnails = known.get(f.id);
     saveFiles(files);
@@ -319,17 +272,15 @@ async function load(force) {
     if (force || !cached) toast(`${state.items.length} titles`, 2500);
     else if (added > 0) toast(`${added} new title${added > 1 ? 's' : ''} added`, 4000);
   } catch (e) {
-    console.error(e);
+    if (e.status === 401) { signOut(); return; }
     toast(`Loading failed: ${e.message}. Tap refresh to retry.`, 8000);
   } finally { loading = false; }
 }
 // re-check OneDrive every 5 minutes while the page is open, and when you come back to the tab
 setInterval(() => { if (!document.hidden && $('#player').hidden) load(); }, 5 * 60e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (LS.get('od:listedAt') || 0) > 2 * 60e3 && $('#player').hidden) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (Number(sessionStorage.getItem('cofilm:listedAt')) || 0) > 2 * 60e3 && $('#player').hidden) load(); });
 async function freshFile(f) {
-  if (Date.now() - state.listedAt < 40 * 60e3) return f;
-  await load(true);
-  return fileOf(f.id)?.f || f;
+  return { ...f, url: await graph.download(f.id) };
 }
 
 // ---------- subtitles ----------
@@ -347,7 +298,7 @@ function assToSrt(txt) {
   return out.join('\n');
 }
 async function subBlob(s) {
-  const buf = await (await fetch(s.url)).arrayBuffer();
+  const buf = await (await fetch(await graph.download(s.id))).arrayBuffer();
   let txt = new TextDecoder('utf-8').decode(buf);
   if (txt.includes('\uFFFD')) {                       // not UTF-8: try UTF-16 (BOM) or Chinese GBK/GB18030
     const b = new Uint8Array(buf);
@@ -668,7 +619,7 @@ async function play(fileId, restart) {
   wrap.innerHTML = `<div class="ploading"${it.meta?.background ? ` style="background-image:url('${esc(it.meta.background)}')"` : ''}><span class="pspinner" aria-label="Loading"></span></div>`;
   $('#player').hidden = false; document.body.style.overflow = 'hidden'; wakePlayerBar(); requestAnimationFrame(applyGlass);   // build the glass lens now that the button has a size
   if (!history.state?.player) history.pushState({ player: true }, '', location.href);  // Back closes the player
-  f = await freshFile(f);
+  try { f = await freshFile(f); } catch (e) { if (e.status === 401) signOut(); else closePlayer(); toast(e.message, 6000); return; }
   current = { it, f };
   // External subtitles download in parallel instead of one after another.
   const subs = Promise.all(f.subs.map(s => subBlob(s).then(b => ({ s, b }), e => { console.warn('subtitle load failed', s.name, e); return null; })));
@@ -704,7 +655,7 @@ async function play(fileId, restart) {
   wrap.prepend(player);
   watchPlayerGlass(player);
   monoPlayerTheme(player);
-  const odSrc = new ODSource(f, async () => { await load(true); return fileOf(f.id)?.f.url || null; }, { resumeAt: startAt });
+  const odSrc = new ODSource(f, () => graph.download(f.id), { resumeAt: startAt });
   player.addEventListener('playing', () => { odSrc.holdAhead = false; }, { once: true });
   player.addEventListener('playing', wakePlayerBar);          // start the hide countdown when playback (re)starts
   player.addEventListener('pause', wakePlayerBar);            // a paused video always shows the header
@@ -1184,11 +1135,19 @@ function viewPerson(id) {
 // ---------- external ratings (IMDb / Rotten Tomatoes / Douban), fetched by a GitHub Action, encrypted ----------
 let ratingsKey = null;
 const ratingHashes = new Map(), ratingHashDone = new Map();
-function resetRatingsKey() { ratingsKey = null; ratingHashes.clear(); ratingHashDone.clear(); }
+async function migrateLegacyBrowser() {
+  const link = LS.get('od:link');
+  if (link) {
+    const derived = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cofilm-ratings:' + link.trim()));
+    LS.set('cofilm:rating-archive-key', [...new Uint8Array(derived)]);
+  }
+  for (const key of ['od:link', 'od:token', 'od:files', 'od:listedAt']) LS.del(key);
+}
 async function rKey() {
   if (ratingsKey) return ratingsKey;
-  const link = LS.get('od:link'); if (!link) return null;
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cofilm-ratings:' + link.trim()));
+  const bytes = LS.get('cofilm:rating-archive-key');
+  if (!Array.isArray(bytes) || bytes.length !== 32) return null;
+  const raw = Uint8Array.from(bytes);
   ratingsKey = {
     aes: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']),
     hmac: await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
@@ -1917,38 +1876,29 @@ document.addEventListener('input', e => { if (e.target.id !== 'sq') return; sear
 $('#searchLink').onclick = e => { e.preventDefault(); openSearch(); };
 
 
-// ---------- access code: decrypts config.enc.json (OneDrive link + TMDB key) ----------
-async function unlockWithCode(raw) {
-  let code = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
-  if (/^[a-z0-9]{8}$/.test(code)) code = code.slice(0, 4) + '-' + code.slice(4);
-  const f = await (await fetch('config.enc.json?t=' + Date.now(), { cache: 'no-store' })).json();
-  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b(f.salt), iterations: f.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(f.iv) }, key, b(f.data));
-  const cfg = JSON.parse(new TextDecoder().decode(plain));
-  LS.set('od:link', cfg.link); if (cfg.tmdb) LS.set('tmdb:key', cfg.tmdb); LS.del('od:files');
-  resetRatingsKey();
-  return true;
+// ---------- Microsoft sign-in and optional metadata settings ----------
+function openSetup() {
+  $('#tmdbInput').value = tmdbKey() || '';
+  $('#msSignIn').hidden = signedIn;
+  $('#msSignOut').hidden = !signedIn;
+  $('#cancelSetup').hidden = !signedIn;
+  $('#metadataSettings').hidden = !signedIn;
+  $('#setup').hidden = false;
 }
-async function tryUnlock(code) {
-  $('#codeMsg').textContent = 'Checking…';
-  token().catch(() => {});                                   // independent of the code; overlap with decryption
-  try { await unlockWithCode(code); $('#codeMsg').textContent = ''; $('#setup').hidden = true; load(true); loadRatings(); }
-  catch (e) { console.warn(e); $('#codeMsg').textContent = 'That code did not work. Please check it and try again.'; }
+function signOut() {
+  auth.signOut();
+  signedIn = false;
+  for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
+  Object.assign(state, { items: [], byKey: new Map(), byFile: new Map(), listedAt: 0 });
+  closePlayer(); render(); openSetup();
 }
-$('#unlockBtn').onclick = () => tryUnlock($('#codeInput').value);
-$('#codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock($('#codeInput').value); });
-
-// ---------- setup ----------
-function openSetup() { $('#linkInput').value = LS.get('od:link') || ''; $('#tmdbInput').value = tmdbKey() || ''; $('#setup').hidden = false; }
+$('#msSignIn').onclick = () => auth.signIn(location.hash).catch(() => { $('#codeMsg').textContent = 'Could not start Microsoft sign-in. Please try again.'; });
+$('#msSignOut').onclick = signOut;
 $('#saveLink').onclick = () => {
-  const v = $('#linkInput').value.trim();
-  if (!/^https:\/\/(1drv\.ms|onedrive\.live\.com|.*sharepoint\.com)/.test(v)) { alert('That does not look like a OneDrive share link'); return; }
   const k = $('#tmdbInput').value.trim(); if (k) LS.set('tmdb:key', k); else LS.del('tmdb:key');
-  LS.set('od:link', v); LS.del('od:files'); $('#setup').hidden = true; resetRatingsKey(); load(true); loadRatings();
+  $('#setup').hidden = true; load(true);
 };
-$('#cancelSetup').onclick = () => { $('#setup').hidden = true; };
+$('#cancelSetup').onclick = () => { if (signedIn) $('#setup').hidden = true; };
 $('#clearCache').onclick = () => { Object.keys(localStorage).filter(k => /^(meta[0-9]?|tmdbc|tmdbp|tmdbt|tmdbw):/.test(k)).forEach(k => localStorage.removeItem(k)); $('#setup').hidden = true; load(true); };
 
 // ---------- resize: one layout pass per frame ----------
@@ -2059,27 +2009,22 @@ document.addEventListener('keydown', e => {
   if (movieMenuOpen) { movieMenuOpen = ''; syncMovieMenu(); return; }
   if (!$('#player').hidden && !document.fullscreenElement) closePlayer();
   else if (!$('#search').hidden) closeSearch();
-  else if (!$('#setup').hidden) $('#setup').hidden = true;
+  else if (signedIn && !$('#setup').hidden) $('#setup').hidden = true;
 });
 
-const urlCode = new URLSearchParams(location.search).get('code') || new URLSearchParams(location.hash.slice(1)).get('code');
-// A shared link with ?code= opens straight into the library: unlock quietly, ask only if the code is wrong.
-let autoUnlock = null;
-if (urlCode) {
-  const route = location.hash.startsWith('#/') ? location.hash : '';      // keep a shared film/page link
-  history.replaceState(null, '', location.pathname + route);
-  if (!LS.get('od:link')) {
-    toast('Loading…');
-    token().catch(() => {});                                               // overlap with the key derivation
-    autoUnlock = unlockWithCode(urlCode)
-      .then(() => { load(true); loadRatings(); })
-      .catch(e => { console.warn(e); toast(''); $('#toast').hidden = true; openSetup(); $('#codeInput').value = urlCode; $('#codeMsg').textContent = 'That code did not work. Please check it and try again.'; })
-      .finally(() => { autoUnlock = null; });
+async function start() {
+  try {
+    const oldSession = await auth.getAccessToken();
+    await auth.finishSignIn();
+    signedIn = Boolean(await auth.getAccessToken());
+    if (!oldSession || !signedIn) for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
+    await migrateLegacyBrowser();
+    if (!signedIn) openSetup();
+    else { render(); load(); loadRatings(); if (location.hash === '#settings') openSetup(); }
+  } catch {
+    openSetup(); $('#codeMsg').textContent = 'Microsoft sign-in did not finish. Please try again.';
   }
 }
-if (location.hash === '#settings') { history.replaceState(null, '', location.pathname); setTimeout(openSetup, 0); }
-render();
-load();
-loadRatings();
+start();
 // Installable app (Add to Home Screen). Registration never blocks the page.
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker', e)));

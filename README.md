@@ -22,12 +22,10 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 ## Check changes
 Use Node.js 22+ and run `npm run check`. There are no npm dependencies to install. This checks syntax, local HTML assets and the automated tests. The same checks run on pushes and pull requests.
 
-The ratings workflow is scheduled every 3 hours (GitHub may delay scheduled runs) and can be dispatched manually. A failed read/decrypt/listing leaves the previous file untouched. Observation timestamps alone do not trigger a new encrypted file or Pages build; `updated` therefore means the last data change, not the last lookup attempt. Existing records are retained on partial lookup failures. Workflow logs report aggregate counts, not individual movie titles.
+The legacy ratings workflow is paused because it consumed an anonymous OneDrive link. The existing encrypted ratings snapshot is retained. A browser that previously unlocked CoFilm can derive and keep the archive key locally; new browsers can still use the live metadata sources.
 
 ## Privacy and access
-`config.enc.json` and `ratings.enc.json` are AES-GCM encrypted. OneDrive and TMDB settings are also stored in the authorized browser's localStorage, not as plaintext files in this repository. The rating job obtains them from GitHub Actions secrets.
-
-The access code is a convenience gate, not server-side authorization. Anyone with the underlying anonymous OneDrive share link can read that shared folder; changing the website code does not revoke an already-disclosed link. Revoke or replace the OneDrive share link when access must be withdrawn.
+CoFilm signs in with a personal Microsoft account using authorization code with PKCE and delegated read-only Graph access. It reads that account's own root Films folder. No anonymous link or client secret is needed. This public Pages shell cannot access any files unless Microsoft authorizes the signed-in account. Tokens and the file index stay in the browser tab's session storage; download URLs are requested when playing and not saved there. Optional TMDB settings and local playback preferences remain on the device.
 
 ## Deliberately unchanged
 Playback range caching, resume positions, sidecar and embedded MP4 (mov_text) subtitle loading, movie-grid columns, cast paging and poster-arrow click isolation are not rewritten by this maintenance pass. Further module extraction should be incremental, not a framework migration.
