@@ -232,3 +232,18 @@ test('scrubs credentials from failed exchanges and from thrown setup errors', as
   await assert.rejects(auth.signIn(), { message: 'Could not start Microsoft sign-in.' });
   assert.equal(env.session.size, 0);
 });
+
+test('a token request during an account change waits for the new session', async t => {
+  const { env, auth } = await authenticated(t);
+  await auth.signIn();
+  env.callback();
+  let resolve;
+  env.respond(() => new Promise(done => { resolve = done; }));
+  const finish = auth.finishSignIn();
+  const token = auth.getAccessToken();
+  assert.equal(env.requests.length, 2);
+  resolve(result('new-account-token', 'new-account-refresh'));
+  assert.equal(await finish, true);
+  assert.equal(await token, 'new-account-token');
+  assert.equal(env.requests.length, 2);
+});

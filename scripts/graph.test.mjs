@@ -18,7 +18,7 @@ test('uses the owner’s Films folder, follows Graph pagination, and retains pat
 test('refreshes on a 401 and only returns an HTTPS download URL', async () => {
   const flags = [];
   const g = createGraph(async ({force}) => { flags.push(force); return 'fake'; }, async url => {
-    assert.match(url, /%40microsoft\.graph\.downloadUrl/);
+    assert.ok(url.endsWith("/items/item"));
     return flags.length === 1 ? {status:401,ok:false} : ok({'@microsoft.graph.downloadUrl':'https://files.example/movie'});
   });
   assert.equal(await g.download('item'), 'https://files.example/movie'); assert.deepEqual(flags,[false,true]);
