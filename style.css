@@ -603,3 +603,45 @@ html.movies-dark .movie-ind.lg{background:rgba(255,255,255,.14)!important}
 .search-page .searchbox > *{pointer-events:auto}
 .search-typing #nav{display:none}
 html.movies-dark #ambient{display:none!important}
+
+/* ---------- Sign-in / account card (#setup) ---------- */
+/* Hidden buttons must stay hidden: .pill sets display, which beats the [hidden] attribute. */
+#setup [hidden]{display:none!important}
+#setup:not([hidden]){display:grid;place-items:center;padding:24px 16px}
+/* Soft glow in the logo's orange-pink, behind the card. */
+#setup::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(38vmax 30vmax at 50% 38%,rgba(255,106,72,.20),transparent 70%),radial-gradient(30vmax 26vmax at 62% 58%,rgba(244,63,120,.14),transparent 70%)}
+#setup .box.auth{margin:0;max-width:420px;padding:44px 36px 30px;border-radius:28px;text-align:center;
+  background:rgba(22,22,26,.72);-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.45);
+  animation:authIn .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes authIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.auth-mark{display:block;width:76px;height:76px;margin:0 auto 18px;filter:drop-shadow(0 10px 24px rgba(255,90,80,.28))}
+#setup .auth h2{margin:0;font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+#setup .auth .auth-lead{margin:10px 0 30px;font-size:16px;color:var(--muted)}
+#setup .auth > .actions{flex-direction:column;gap:10px;margin:0}
+#setup.signed-in .auth > .actions{flex-direction:row}
+#setup.signed-in .auth > .actions .pill{flex:1;justify-content:center;height:48px;padding:0 20px;letter-spacing:0}
+.ms-btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:52px;padding:0 22px;border-radius:14px;
+  background:#fff;color:#1b1b1b;font-size:16px;font-weight:600;border:1px solid rgba(0,0,0,.08);
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 10px 26px rgba(0,0,0,.28);transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
+.ms-btn:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 14px 32px rgba(0,0,0,.34)}
+.ms-btn:active{transform:translateY(0) scale(.99)}
+.ms-btn:focus-visible{outline:2px solid #ff6a48;outline-offset:3px}
+.ms-btn svg.ms-logo{width:20px;height:20px;flex:none;stroke:none}
+#setup .auth .auth-note{margin:18px 0 0;font-size:13px;color:var(--dim)}
+#setup .auth .auth-note b{font-weight:600;color:var(--muted)}
+#setup .auth #codeMsg{margin:10px 0 0;min-height:0;font-size:13px;color:#ff8a80}
+#setup .auth #codeMsg:empty{display:none}
+#setup .auth .adv{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);text-align:left}
+#setup .auth .adv summary{text-align:center}
+@media (max-width:480px){
+  #setup .box.auth{padding:36px 22px 24px;border-radius:24px}
+  #setup .auth h2{font-size:30px}
+}
+/* Light theme: same geometry, colours only. */
+[data-theme="light"] #setup::after{background:radial-gradient(38vmax 30vmax at 50% 38%,rgba(255,120,80,.16),transparent 70%),radial-gradient(30vmax 26vmax at 62% 58%,rgba(244,63,120,.10),transparent 70%)}
+[data-theme="light"] #setup .box.auth{background:rgba(243,244,241,.78);border-color:rgba(23,27,36,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 30px 70px rgba(23,27,36,.14)}
+[data-theme="light"] .ms-btn{background:#1b202b;color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(23,27,36,.18)}
+[data-theme="light"] .ms-btn:hover{box-shadow:0 14px 30px rgba(23,27,36,.24)}
+[data-theme="light"] #setup .auth #codeMsg{color:#b72626}

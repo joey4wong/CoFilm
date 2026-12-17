@@ -11,18 +11,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CoFilm">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script src="theme.js?v=149"></script>
+<script src="theme.js?v=150"></script>
 <title>CoFilm</title>
-<link rel="icon" href="favicon.ico?v=149" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=149">
-<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=149">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=149">
+<link rel="icon" href="favicon.ico?v=150" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=150">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=150">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=150">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=149">
+<link rel="stylesheet" href="style.css?v=150">
 <link rel="preconnect" href="https://image.tmdb.org">
-<link rel="modulepreload" href="lib/catalog.mjs?v=149">
+<link rel="modulepreload" href="lib/catalog.mjs?v=150">
 <link rel="preconnect" href="https://login.microsoftonline.com" crossorigin>
 <link rel="preconnect" href="https://graph.microsoft.com" crossorigin>
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
@@ -59,12 +59,18 @@
   <div id="pwrap"></div>
 </div>
 
-<div id="setup" class="overlay" role="dialog" aria-modal="true" aria-label="Welcome to CoFilm" hidden>
-  <div class="box">
-    <h2>Welcome to CoFilm</h2>
-    <p>Sign in with Microsoft to watch from your OneDrive Films folder.</p>
-    <div class="actions"><button id="msSignIn" class="pill">Sign in with Microsoft</button><button id="msSignOut" class="pill" hidden>Sign out</button><button id="cancelSetup" class="pill ghost" hidden>Done</button></div>
-    <p id="codeMsg" role="alert" class="small" style="min-height:1.2em;color:#ff8a80"></p>
+<div id="setup" class="overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+  <div class="box auth">
+    <img class="auth-mark" src="icon-192.png?v=150" alt="" width="76" height="76">
+    <h2 id="authTitle">CoFilm</h2>
+    <p id="authLead" class="auth-lead">Your film library, streamed from OneDrive.</p>
+    <div class="actions">
+      <button id="msSignIn" class="ms-btn" type="button"><svg class="ms-logo" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg><span>Sign in with Microsoft</span></button>
+      <button id="msSignOut" class="pill ghost" type="button" hidden>Sign out</button>
+      <button id="cancelSetup" class="pill" type="button" hidden>Done</button>
+    </div>
+    <p id="authNote" class="auth-note">Read-only access to your <b>Films</b> folder.</p>
+    <p id="codeMsg" role="alert" class="small"></p>
     <details id="metadataSettings" class="adv" hidden><summary class="small">Metadata settings</summary>
       <p class="small" style="margin:0">TMDB API key (optional)</p>
       <input id="tmdbInput" aria-label="TMDB API key" type="text" placeholder="32-character API key" autocomplete="off">
@@ -72,6 +78,6 @@
     </details>
   </div>
 </div>
-<script type="module" src="app.js?v=149"></script>
+<script type="module" src="app.js?v=150"></script>
 </body>
 </html>
