@@ -13,6 +13,7 @@ const result = (accessToken, refreshToken, expiresIn = 3600) => ({
 
 function browser(t) {
   const session = new Map();
+  const local = new Map();
   const requests = [];
   const historyState = { app: true };
   let url = new URL(redirectUri);
@@ -25,7 +26,12 @@ function browser(t) {
       setItem: (key, value) => session.set(key, value),
       removeItem: key => session.delete(key)
     },
-    localStorage: { getItem: forbidden, setItem: forbidden, removeItem: forbidden },
+    // Only the short-lived sign-in transaction may be shared across tabs; tokens never are.
+    localStorage: {
+      getItem: key => local.get(key) ?? null,
+      setItem: (key, value) => { assert.ok(key.endsWith(':pending'), 'tokens must not be stored in localStorage'); local.set(key, value); },
+      removeItem: key => local.delete(key)
+    },
     location: {
       get href() { return url.href; },
       get hash() { return url.hash; },
@@ -46,7 +52,6 @@ function browser(t) {
       return reply(body);
     }
   };
-  function forbidden() { assert.fail('OAuth must not access localStorage'); }
   for (const [key, value] of Object.entries(globals)) {
     const old = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, value });
@@ -54,7 +59,8 @@ function browser(t) {
   }
   t.mock.method(Date, 'now', () => now);
   return {
-    session, requests,
+    session, local, requests,
+    newTab: () => session.clear(),
     get authorization() { return authorization; },
     get href() { return url.href; },
     navigate: value => { url = new URL(value); },
@@ -130,7 +136,7 @@ test('strips wrong-state and denied callbacks without exchanging, retaining unre
   env.callback({ error: 'access_denied', error_description: 'sensitive provider detail' }, { hash: true, extras: '?keep=1' });
   assert.equal(await auth.finishSignIn(), false);
   assert.equal(env.href, `${redirectUri}?keep=1#/movies`);
-  assert.equal(env.session.size, 0);
+  assert.equal(env.session.size + env.local.size, 0);
   assert.equal(env.requests.length, 0);
   env.navigate(`${redirectUri}?code=legacy#/t/shared-title`);
   assert.equal(await auth.finishSignIn(), false);
@@ -194,7 +200,7 @@ test('returns null for transient errors, preserves the session for retry, and cl
   env.respond(() => ({ ok: false, json: async () => ({ error: 'invalid_grant', error_description: 'sensitive provider detail' }) }));
   assert.equal(await auth.getAccessToken({ force: true }), null);
   assert.equal(await auth.getAccessToken(), null);
-  assert.equal(env.session.size, 0);
+  assert.equal(env.session.size + env.local.size, 0);
 });
 
 test('sign-out invalidates a pending authorization and any late refresh or code exchange', async t => {
@@ -216,7 +222,7 @@ test('sign-out invalidates a pending authorization and any late refresh or code 
   env.callback();
   assert.equal(await auth.finishSignIn(), false);
   assert.equal(await auth.getAccessToken(), null);
-  assert.equal(env.session.size, 0);
+  assert.equal(env.session.size + env.local.size, 0);
 });
 
 test('scrubs credentials from failed exchanges and from thrown setup errors', async t => {
@@ -230,7 +236,7 @@ test('scrubs credentials from failed exchanges and from thrown setup errors', as
   assert.equal(await auth.getAccessToken(), null);
   t.mock.method(globalThis.location, 'assign', () => { throw new Error('sensitive authorization URL'); });
   await assert.rejects(auth.signIn(), { message: 'Could not start Microsoft sign-in.' });
-  assert.equal(env.session.size, 0);
+  assert.equal(env.session.size + env.local.size, 0);
 });
 
 test('a token request during an account change waits for the new session', async t => {
@@ -246,4 +252,18 @@ test('a token request during an account change waits for the new session', async
   assert.equal(await finish, true);
   assert.equal(await token, 'new-account-token');
   assert.equal(env.requests.length, 2);
+});
+
+test('a callback that lands in a new tab (pinned tab) still completes on the first sign-in', async t => {
+  const env = browser(t);
+  const auth = createMicrosoftAuth(settings);
+  await auth.signIn('#/movies');
+  env.newTab();                       // the pinned tab opened Microsoft in a fresh tab: no shared sessionStorage
+  const fresh = createMicrosoftAuth(settings);
+  env.callback();
+  env.respond(() => result('tab-token', 'tab-refresh'));
+  assert.equal(await fresh.finishSignIn(), true);
+  assert.equal(await fresh.getAccessToken(), 'tab-token');
+  assert.equal(env.local.size, 0);    // the one-time transaction is consumed
+  assert.match(env.href, /#\/movies$/);
 });
