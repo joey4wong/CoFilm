@@ -1,7 +1,7 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=151';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=151';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=151';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=151';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=152';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=152';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=152';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=152';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -223,6 +223,7 @@ function buildItems(files) {
 }
 
 let loading = false;
+let listingSettled = false; // first OneDrive listing finished (or failed): stop showing the loading spinner
 function saveFiles(files) {
   sessionStorage.setItem('cofilm:files', JSON.stringify(files.map(f => ({
     id: f.id, name: f.name, size: f.size,
@@ -261,7 +262,6 @@ async function load(force) {
   try {
     const cached = JSON.parse(sessionStorage.getItem('cofilm:files') || 'null');
     if (cached && !state.items.length && !force) await applyFiles(cached, { refreshMetadata: false });
-    else if (!cached) toast('Loading OneDrive…');
     const files = await graph.listFilms();
     const known = new Map((cached || []).map(f => [f.id, f.thumbnails]));
     for (const f of files) if (!f.thumbnails && known.get(f.id)) f.thumbnails = known.get(f.id);
@@ -274,7 +274,10 @@ async function load(force) {
   } catch (e) {
     if (e.status === 401) { signOut(); return; }
     toast(`Loading failed: ${e.message}. Tap refresh to retry.`, 8000);
-  } finally { loading = false; }
+  } finally {
+    loading = false;
+    if (!listingSettled) { listingSettled = true; if (!state.items.length) scheduleRender(); }
+  }
 }
 // re-check OneDrive every 5 minutes while the page is open, and when you come back to the tab
 setInterval(() => { if (!document.hidden && $('#player').hidden) load(); }, 5 * 60e3);
@@ -933,7 +936,7 @@ function viewHome() {
       ${row('Continue watching', cw, { wide: true, caption: it => { const p = progressOf(it); return `${fmtTime(p.d - p.t)} left`; } })}
       ${row('Recently added', byAdded.slice(0, 20))}
       ${row('Top rated', rated)}
-      ${!items.length ? '<p class="empty">No titles loaded yet.</p>' : ''}
+      ${!items.length && !listingSettled ? '<div class="boot-spinner" role="status" aria-label="Loading"></div>' : ''}
     </div>`;
 }
 // ---------- Movies page: filters (remembered for this visit) ----------
