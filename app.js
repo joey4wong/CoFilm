@@ -1,7 +1,7 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=152';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=152';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=152';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=152';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=153';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=153';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=153';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=153';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -223,7 +223,15 @@ function buildItems(files) {
 }
 
 let loading = false;
-let listingSettled = false; // first OneDrive listing finished (or failed): stop showing the loading spinner
+let listingSettled = false; // first OneDrive listing finished (or failed)
+// Loading screen (#boot): the glitching wallpaper, from the return from Microsoft until the films are on the page.
+let bootAt = $('#boot').hidden ? 0 : performance.now();
+function showBoot() { const b = $('#boot'); if (!bootAt) bootAt = performance.now(); b.classList.remove('done'); b.hidden = false; }
+function hideBoot(now) {
+  const b = $('#boot'); if (b.hidden) return;
+  const done = () => { bootAt = 0; b.classList.add('done'); setTimeout(() => { if (b.classList.contains('done')) b.hidden = true; }, 450); };
+  if (now) { bootAt = 0; b.hidden = true; } else setTimeout(done, Math.max(0, 1000 - (performance.now() - bootAt)));   // never a mere blink
+}
 function saveFiles(files) {
   sessionStorage.setItem('cofilm:files', JSON.stringify(files.map(f => ({
     id: f.id, name: f.name, size: f.size,
@@ -261,12 +269,15 @@ async function load(force) {
   if (loading) return; loading = true;
   try {
     const cached = JSON.parse(sessionStorage.getItem('cofilm:files') || 'null');
+    if (!cached && !state.items.length && !listingSettled) showBoot(); else hideBoot();
     if (cached && !state.items.length && !force) await applyFiles(cached, { refreshMetadata: false });
     const files = await graph.listFilms();
     const known = new Map((cached || []).map(f => [f.id, f.thumbnails]));
     for (const f of files) if (!f.thumbnails && known.get(f.id)) f.thumbnails = known.get(f.id);
     saveFiles(files);
-    const added = await applyFiles(files);
+    const applied = applyFiles(files);   // renders the library synchronously, then fills in metadata
+    if (state.items.length) hideBoot();
+    const added = await applied;
     fetchStills(files).catch(e => console.warn('stills', e));
     pruneStorage();
     if (force || !cached) toast(`${state.items.length} titles`, 2500);
@@ -275,7 +286,7 @@ async function load(force) {
     if (e.status === 401) { signOut(); return; }
     toast(`Loading failed: ${e.message}. Tap refresh to retry.`, 8000);
   } finally {
-    loading = false;
+    loading = false; hideBoot();
     if (!listingSettled) { listingSettled = true; if (!state.items.length) scheduleRender(); }
   }
 }
@@ -936,7 +947,6 @@ function viewHome() {
       ${row('Continue watching', cw, { wide: true, caption: it => { const p = progressOf(it); return `${fmtTime(p.d - p.t)} left`; } })}
       ${row('Recently added', byAdded.slice(0, 20))}
       ${row('Top rated', rated)}
-      ${!items.length && !listingSettled ? '<div class="boot-spinner" role="status" aria-label="Loading"></div>' : ''}
     </div>`;
 }
 // ---------- Movies page: filters (remembered for this visit) ----------
@@ -1881,6 +1891,7 @@ $('#searchLink').onclick = e => { e.preventDefault(); openSearch(); };
 
 // ---------- Microsoft sign-in and optional metadata settings ----------
 function openSetup() {
+  hideBoot(true);
   $('#tmdbInput').value = tmdbKey() || '';
   $('#msSignIn').hidden = signedIn;
   $('#msSignOut').hidden = !signedIn;
