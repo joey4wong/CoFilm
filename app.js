@@ -1,7 +1,7 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=154';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=154';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=154';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=154';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=155';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=155';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=155';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=155';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -1910,7 +1910,21 @@ function signOut() {
   Object.assign(state, { items: [], byKey: new Map(), byFile: new Map(), listedAt: 0 });
   closePlayer(); render(); openSetup();
 }
-$('#msSignIn').onclick = () => auth.signIn(location.hash).catch(() => { $('#codeMsg').textContent = 'Could not start Microsoft sign-in. Please try again.'; });
+// The wallpaper starts glitching on the click and stays up: normally the sign-in happens in the background and this page
+// never navigates (a navigation shows a blank, black frame). Only if Microsoft needs a password or a choice do we go there.
+$('#msSignIn').onclick = async () => {
+  $('#setup').hidden = true; showBoot();
+  try {
+    if (await auth.signInSilently()) {
+      signedIn = true;
+      for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
+      await migrateLegacyBrowser();
+      render(); load(); loadRatings();
+    } else await auth.signIn(location.hash);
+  } catch { openSetup(); $('#codeMsg').textContent = 'Could not start Microsoft sign-in. Please try again.'; }
+};
+// Back button from the Microsoft page: the browser may restore this page mid-glitch.
+addEventListener('pageshow', e => { if (e.persisted && !signedIn) openSetup(); });
 $('#msSignOut').onclick = signOut;
 $('#saveLink').onclick = () => {
   const k = $('#tmdbInput').value.trim(); if (k) LS.set('tmdb:key', k); else LS.del('tmdb:key');

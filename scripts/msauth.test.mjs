@@ -267,3 +267,37 @@ test('a callback that lands in a new tab (pinned tab) still completes on the fir
   assert.equal(env.local.size, 0);    // the one-time transaction is consumed
   assert.match(env.href, /#\/movies$/);
 });
+
+test('silent sign-in stores tokens without navigating, and binds the code to its own state and verifier', async t => {
+  const env = browser(t);
+  let asked;
+  const auth = createMicrosoftAuth({ ...settings, openFrame: async url => { asked = new URL(url); return '?code=silent-code&state=' + asked.searchParams.get('state'); } });
+  env.respond(() => result('silent-token', 'silent-refresh'));
+  assert.equal(await auth.signInSilently(), true);
+  assert.equal(asked.searchParams.get('prompt'), 'none');
+  assert.equal(env.authorization, undefined);
+  assert.equal(env.local.size, 0);
+  assert.equal(createHash('sha256').update(env.requests[0].body.code_verifier).digest('base64url'), asked.searchParams.get('code_challenge'));
+  assert.equal(await auth.getAccessToken(), 'silent-token');
+});
+
+test('silent sign-in reports false, without a token request, when Microsoft needs the user or the state is wrong', async t => {
+  const env = browser(t);
+  for (const answer of [null, '?error=login_required&state=STATE', '?code=x&state=forged', '?code=x&code=y&state=STATE']) {
+    const auth = createMicrosoftAuth({ ...settings, openFrame: async url => answer?.replace('STATE', new URL(url).searchParams.get('state')) });
+    assert.equal(await auth.signInSilently(), false);
+  }
+  assert.equal(env.requests.length, 0);
+  assert.equal(env.session.size, 0);
+});
+
+test('signing out cancels a silent sign-in still in flight', async t => {
+  const env = browser(t);
+  let answer;
+  const auth = createMicrosoftAuth({ ...settings, openFrame: url => new Promise(r => { answer = () => r('?code=x&state=' + new URL(url).searchParams.get('state')); }) });
+  const pending = auth.signInSilently();
+  while (!answer) await new Promise(r => setImmediate(r));
+  auth.signOut(); answer();
+  assert.equal(await pending, false);
+  assert.equal(env.session.size, 0);
+});
