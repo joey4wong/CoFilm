@@ -11,23 +11,58 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CoFilm">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script src="theme.js?v=153"></script>
 <title>CoFilm</title>
-<link rel="icon" href="favicon.ico?v=153" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=153">
-<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=153">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=153">
+<link rel="preload" as="image" href="login-bg.webp" fetchpriority="high">
+<link rel="prefetch" href="login-mask.webp">
+<style>
+/* Library loading. Inline and first in the page, so the wallpaper is on screen before style.css, fonts or app.js arrive.
+   The picture itself never moves; only the woman (.b-joi, cut out by login-mask.webp) stutters like a TV losing its signal. */
+html{background:#0a0a0a}
+#boot{--art:url(login-bg-4k.webp) var(--px,100%) 50%/cover no-repeat,url(login-bg.webp) var(--px,100%) 50%/cover no-repeat;position:fixed;inset:0;z-index:70;overflow:hidden;background:var(--art),#3a1250 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAgA/4T6AAAD//gAQTGF2YzYyLjI4LjEwMAD/2wBDAAgQEBMQExYWFhYWFhoYGhsbGxoaGhobGxsdHR0iIiIdHR0bGx0dICAiIiUmJSMjIiMmJigoKDAwLi44ODpFRVP/xAB1AAADAQEBAQAAAAAAAAAAAAAEBQYDAgAHAQEBAQEBAAAAAAAAAAAAAAAEBgUCAxAAAQMDAgUEAwEBAAAAAAAAAQIAAxESBCExYRMyUUGBcuFxNLKxUiMRAAICAgIDAQAAAAAAAAAAAAEAAiERYTEDwRNBIv/AABEIABcAKAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AJXIxzHqaD0DHxMbm3edDSjJy1ySJvV3o2mFLyE3FOyCRx1o6gyIht5j0mGAdKfLweQEUOpuuHkUO/q5kod1nLkXMnsYwTwqSXPLiI3YTYGeXW9VZHChKXxazlIY9GMh8THD9DsE5SD0o1PEsOWSi1KT0oITb40+Wwg2X9FpZdpvef2el9OvLRQiJC0mST/mqTqvVaCf8pHyHOy5JkJJp204Cgblf4qPev8AiXInY/ZZZUi7vzQ4e1Kq8avxebOgL//Z) var(--px,100%) 50%/cover no-repeat;transition:opacity .45s}
+#boot[hidden]{display:none}
+html:has(#boot:not([hidden],.done)){overflow:hidden}
+#boot.done{opacity:0;pointer-events:none}
+#boot::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 55%,rgba(12,4,24,.45))}
+#boot .b-joi{position:absolute;inset:0;overflow:hidden;isolation:isolate;-webkit-mask:url(login-mask.webp) var(--px,100%) 50%/cover no-repeat;mask:url(login-mask.webp) var(--px,100%) 50%/cover no-repeat}
+#boot i{position:absolute;inset:0;background:var(--art)}
+#boot .b-base{animation:bootJump 3.2s step-end -.3s infinite}
+#boot .b-red,#boot .b-cyan{opacity:0;mix-blend-mode:screen;background:url(login-bg.webp) var(--px,100%) 50%/cover no-repeat;background-blend-mode:multiply;animation:bootSplit 3.2s step-end -.3s infinite}
+#boot .b-red{background-color:#ff2a5a;--dx:-14px}
+#boot .b-cyan{background-color:#19c8ff;--dx:14px}
+#boot .b-s1{animation:bootSliceA 3.2s step-end -.3s infinite}
+#boot .b-s2{animation:bootSliceB 3.2s step-end -.3s infinite}
+#boot .b-lines{background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+#boot .b-track{inset:0 0 auto;height:16vh;background:linear-gradient(180deg,transparent,rgba(255,255,255,.12) 45%,rgba(190,150,255,.2) 50%,transparent);animation:bootTrack 3.2s linear -.3s infinite}
+#boot .b-dim{background:#3a1250;opacity:0;animation:bootDim 3.2s step-end -.3s infinite}
+@keyframes bootJump{0%,100%{transform:none}14%{transform:translateX(-10px) scale(1.02)}17%{transform:translateX(6px) scale(1.02)}20%{transform:none}43%{transform:translateY(-3vh) scale(1.07)}46%{transform:translateY(1.5vh) scale(1.04)}49%{transform:none}72%{transform:translateX(12px) scale(1.03)}76%{transform:none}}
+@keyframes bootSplit{0%,20%,49%,76%,100%{opacity:0;transform:none}14%,72%{opacity:.38;transform:translateX(var(--dx))}17%,43%{opacity:.3;transform:translateX(calc(var(--dx)*-1.6))}46%{opacity:.2;transform:translateX(var(--dx))}}
+@keyframes bootSliceA{0%,20%,49%,78%,100%{clip-path:inset(100% 0 0);transform:none}14%{clip-path:inset(22% 0 66%);transform:translateX(-5vw)}17%{clip-path:inset(30% 0 63%);transform:translateX(4vw)}43%{clip-path:inset(12% 0 70%);transform:translateX(7vw)}46%{clip-path:inset(18% 0 76%);transform:translateX(-3vw)}72%{clip-path:inset(34% 0 52%);transform:translateX(-8vw)}75%{clip-path:inset(40% 0 56%);transform:translateX(3vw)}}
+@keyframes bootSliceB{0%,20%,49%,78%,100%{clip-path:inset(100% 0 0);transform:none}14%{clip-path:inset(61% 0 31%);transform:translateX(6vw)}43%{clip-path:inset(55% 0 28%);transform:translateX(-6vw)}46%{clip-path:inset(74% 0 20%);transform:translateX(4vw)}72%{clip-path:inset(66% 0 18%);transform:translateX(5vw)}75%{clip-path:inset(82% 0 12%);transform:translateX(-4vw)}}
+@keyframes bootTrack{from{transform:translateY(-20vh)}to{transform:translateY(110vh)}}
+@keyframes bootDim{0%,100%{opacity:0}17%{opacity:.3}20%{opacity:0}49%{opacity:.5}53%{opacity:.2}56%{opacity:0}75%{opacity:.25}78%{opacity:0}}
+@media (max-width:999px),(max-aspect-ratio:5/4){#boot{--px:40%}#boot::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}}
+@media (prefers-reduced-motion:reduce){#boot i{animation:none!important}#boot .b-s1,#boot .b-s2,#boot .b-track{display:none}#boot .b-dim{animation:bootBreathe 4s ease-in-out infinite!important}}
+@keyframes bootBreathe{0%,100%{opacity:0}50%{opacity:.35}}
+</style>
+<link rel="icon" href="favicon.ico?v=154" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=154">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=154">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=154">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=153">
 <link rel="preconnect" href="https://image.tmdb.org">
-<link rel="modulepreload" href="lib/catalog.mjs?v=153">
+<link rel="modulepreload" href="lib/catalog.mjs?v=154">
 <link rel="preconnect" href="https://login.microsoftonline.com" crossorigin>
 <link rel="preconnect" href="https://graph.microsoft.com" crossorigin>
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 </head>
 <body>
+<div id="boot" role="status" aria-label="Loading your library" hidden><div class="b-joi"><i class="b-base"></i><i class="b-s1"></i><i class="b-s2"></i><i class="b-red"></i><i class="b-cyan"></i><i class="b-dim"></i><i class="b-lines"></i><i class="b-track"></i></div></div>
+<script>/* Back from Microsoft: show the wallpaper at once. */ if (/[?&]code=/.test(location.search) && /[?&]state=/.test(location.search)) document.getElementById('boot').hidden = false;</script>
+<!-- Below #boot on purpose: stylesheets only hold back what follows them, so the wallpaper paints first. -->
+<script src="theme.js?v=154"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=154">
 <div id="ambient" aria-hidden="true"><div class="amb"></div><div class="amb"></div></div>
 <script>if (navigator.userAgentData && navigator.userAgentData.brands.some(b => /Chromium/.test(b.brand))) document.documentElement.classList.add('chromium');</script>
 <nav id="nav" class="lg" aria-label="Main">
@@ -37,8 +72,6 @@
 </nav>
 
 <main id="view"></main>
-<div id="boot" role="status" aria-label="Loading your library" hidden><i class="b-base"></i><i class="b-s1"></i><i class="b-s2"></i><i class="b-red"></i><i class="b-cyan"></i><i class="b-lines"></i><i class="b-track"></i><i class="b-dark"></i></div>
-<script>/* Back from Microsoft: cover the page before app.js has even loaded. */ if (/[?&]code=/.test(location.search) && /[?&]state=/.test(location.search)) document.getElementById('boot').hidden = false;</script>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <div id="search" class="overlay" role="dialog" aria-modal="true" aria-label="Search" hidden>
@@ -63,7 +96,7 @@
 
 <div id="setup" class="overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
   <div class="box auth">
-    <img class="auth-mark" src="icon-192.png?v=153" alt="" width="76" height="76">
+    <img class="auth-mark" src="icon-192.png?v=154" alt="" width="76" height="76">
     <h2 id="authTitle">CoFilm</h2>
     <p id="authLead" class="auth-lead">Your film library, streamed from OneDrive.</p>
     <div class="actions">
@@ -80,6 +113,6 @@
     </details>
   </div>
 </div>
-<script type="module" src="app.js?v=153"></script>
+<script type="module" src="app.js?v=154"></script>
 </body>
 </html>
