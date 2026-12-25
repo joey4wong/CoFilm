@@ -29,5 +29,5 @@ fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `);
 const r = launchctl('bootstrap', domain, plist);
-if (r.status) { console.error('launchctl: ' + (r.stderr || r.stdout)); process.exit(1); }
+if (r.status) { console.log(`Files are in place, but launchd would not start the job from here. It starts at the next login, or now with:\n  launchctl bootstrap ${domain} "${plist}"`); process.exit(0); }
 console.log(`Installed ${LABEL}. Log: ${log}`);
