@@ -1,7 +1,8 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice } from './lib/catalog.mjs?v=155';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=155';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=155';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=155';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn } from './lib/catalog.mjs?v=156';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=156';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=156';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=156';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=156';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -116,7 +117,7 @@ async function findMeta(p) {
   if (fresh) return cached.ok ? cached.m : null;
   let m = null;
   try {
-    const manual = LS.get('fix:' + p.kind + ':' + keyOf(p));
+    const manual = fixOf(p.kind + ':' + keyOf(p));
     let id = manual, td = null;
     const key = tmdbKey();
     // 1) TMDB first (more accurate matching), unless a manual IMDb fix exists
@@ -218,7 +219,7 @@ function buildItems(files) {
     it.files.push(file);
     it.added = Math.max(it.added, file.added);
   }
-  for (const it of map.values()) it.files.sort((a, b) => a.name.localeCompare(b.name));
+  for (const it of map.values()) it.files.sort(byQuality);   // the best version leads
   return [...map.values()];
 }
 
@@ -280,6 +281,7 @@ async function load(force) {
     const added = await applied;
     fetchStills(files).catch(e => console.warn('stills', e));
     pruneStorage();
+    publishLibrary().catch(e => console.warn('library list', e));
     if (force || !cached) toast(`${state.items.length} titles`, 2500);
     else if (added > 0) toast(`${added} new title${added > 1 ? 's' : ''} added`, 4000);
   } catch (e) {
@@ -291,10 +293,96 @@ async function load(force) {
   }
 }
 // re-check OneDrive every 5 minutes while the page is open, and when you come back to the tab
-setInterval(() => { if (!document.hidden && $('#player').hidden) load(); }, 5 * 60e3);
+setInterval(() => { if (!document.hidden && $('#player').hidden) { load(); syncNow(); } }, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (Number(sessionStorage.getItem('cofilm:listedAt')) || 0) > 2 * 60e3 && $('#player').hidden) load(); });
 async function freshFile(f) {
   return { ...f, url: await graph.download(f.id) };
+}
+
+// ---------- watch state: kept on this device, shared through CoFilm's OneDrive app folder ----------
+// Local keys: pos:<file>, subd:<file>, seen:<film>, fix:<film>. Each value has `at`; { x: 1 } means removed.
+const SEEN_AT = .92;                                             // the credits: from here on the film counts as watched
+function readWatchState() {
+  const out = { v: 1 };
+  for (const s of SECTIONS) out[s] = {};
+  for (const k of Object.keys(localStorage)) {
+    const i = k.indexOf(':'), s = k.slice(0, i);
+    if (!SECTIONS.includes(s)) continue;
+    const v = LS.get(k);
+    if (typeof v === 'string') out[s][k.slice(i + 1)] = { id: v, at: 1 };   // a match fix saved before syncing existed
+    else if (v && typeof v === 'object') out[s][k.slice(i + 1)] = v;
+  }
+  return out;
+}
+function applyWatchState(merged) {
+  const mine = readWatchState();
+  let changed = false;
+  for (const s of SECTIONS) for (const [k, v] of Object.entries(merged[s])) {
+    if ((mine[s][k]?.at || 0) >= (v.at || 0)) continue;
+    LS.set(s + ':' + k, v); changed = true;
+    if (s === 'fix') { LS.del('meta4:' + k); const it = itemOf(k); if (it) refreshMeta(it); }
+  }
+  if (changed && $('#player').hidden) scheduleRender();
+}
+const watchSync = createSync({
+  store: { read: graph.readApp, write: graph.writeApp }, read: readWatchState, apply: applyWatchState,
+  tidy: s => (state.items.length ? pruneState(s, id => !!fileOf(id)) : s),
+});
+const syncFailed = e => console.warn('sync', e);                 // never in the way of watching: the next change tries again
+const syncNow = () => { if (signedIn) { watchSync.sync().catch(syncFailed); loadRatings(); } };
+const syncSoon = (ms = 1500) => { if (signedIn) watchSync.touch(ms, syncFailed); };
+const posOf = id => { const p = LS.get('pos:' + id); return p && !p.x ? p : null; };
+const seenOf = it => LS.get('seen:' + it.key);
+const isSeen = it => !!seenOf(it)?.on;
+function setSeen(it, on) { LS.set('seen:' + it.key, { on, at: Date.now() }); syncSoon(); }
+function fixOf(key) { const v = LS.get('fix:' + key); return typeof v === 'string' ? v : v && !v.x ? v.id : null; }
+// Unfinished and not dismissed. A film marked as watched returns only when it is played again.
+function continuing(it) {
+  const p = progressOf(it), s = seenOf(it);
+  return !!p && !p.h && p.t > 30 && p.t < p.d * SEEN_AT && !(s?.on && s.at >= p.at);
+}
+function dismissContinue(it) {
+  for (const f of it.files) { const p = posOf(f.id); if (p) LS.set('pos:' + f.id, { ...p, h: 1, at: Date.now() }); }
+  syncSoon();
+}
+// The version PLAY opens: the one chosen or watched last, otherwise the best picture.
+function playFile(it) {
+  const v = LS.get('ver:' + it.key), p = progressOf(it), chosen = v && it.files.find(f => f.id === v.id);
+  return chosen && (v.at || 0) >= (p?.at || 0) ? chosen : p?.f || chosen || it.files[0];
+}
+async function refreshMeta(it) {
+  LS.del(metaKey(it.parsed));
+  const m = await findMeta(it.parsed);
+  if (m) { it.meta = m; applyErotic(); scheduleRender(); }
+  return m;
+}
+/** Match a film to an IMDb ID by hand; '' returns to the automatic match. A failed lookup changes nothing. */
+async function saveFix(it, id) {
+  const fk = 'fix:' + it.key, mk = metaKey(it.parsed), oldFix = LS.get(fk), oldMeta = LS.get(mk);
+  LS.set(fk, id ? { id, at: Date.now() } : { x: 1, at: Date.now() });
+  const m = await refreshMeta(it);
+  if (m?.name) { syncSoon(); publishLibrary().catch(e => console.warn('library list', e)); return true; }
+  if (oldFix) LS.set(fk, oldFix); else LS.del(fk);
+  if (oldMeta) LS.set(mk, oldMeta); else LS.del(mk);
+  return false;
+}
+// The ratings job on the Mac works from this list, so it needs neither the TMDB key nor its own matching.
+let publishing = false;
+async function publishLibrary() {
+  if (publishing || !signedIn || !state.items.length) return;
+  publishing = true;
+  try {
+    const file = await graph.readApp('library.json'), old = file?.data?.films || {}, key = tmdbKey();
+    const films = Object.fromEntries(Object.entries(old).filter(([k]) => itemOf(k)));
+    const stale = staleRecords(state.items, films, !!key);
+    await pool(stale, 4, async it => {
+      let details = null;
+      if (key && it.meta.tmdbId) { try { details = await tmdb(`/movie/${it.meta.tmdbId}?append_to_response=translations,alternative_titles,keywords`, key); } catch (e) { console.warn('tmdb details', e); } }
+      films[it.key] = libraryRecord(it, details);
+    });
+    if (!stale.length && Object.keys(old).length === Object.keys(films).length) return;
+    await graph.writeApp('library.json', { v: 1, films }, file?.etag);   // lost a race: the next refresh does it
+  } finally { publishing = false; }
 }
 
 // ---------- subtitles ----------
@@ -589,7 +677,11 @@ function warmPlayer() {
   loadPlayerLib().catch(() => {});
 }
 function savePosition() {
-  if (player && current && player.duration && player.currentTime > 5) LS.set('pos:' + current.f.id, { t: player.currentTime, d: player.duration, at: Date.now() });
+  if (!player || !current || !player.duration || player.currentTime <= 5) return;
+  const id = current.f.id;
+  if (player.ended || player.currentTime >= player.duration - 2) { if (posOf(id)) LS.set('pos:' + id, { x: 1, at: Date.now() }); }
+  else LS.set('pos:' + id, { t: player.currentTime, d: player.duration, at: Date.now() });
+  syncSoon(player.paused ? 1500 : 60e3);
 }
 // Subtitle offset in seconds, remembered per file. Positive shows the subtitles later.
 const SUB_STEP = 0.5, SUB_FINE_STEP = 0.1;
@@ -599,7 +691,8 @@ function setSubDelay(d) {
   if (!player || !current) return;
   d = Math.max(-300, Math.min(300, Math.round(d * 10) / 10));
   player.subtitleDelay = d;
-  if (d) LS.set('subd:' + current.f.id, { d, at: Date.now() }); else LS.del('subd:' + current.f.id);
+  LS.set('subd:' + current.f.id, d ? { d, at: Date.now() } : { x: 1, at: Date.now() });
+  syncSoon();
   $('#psubv').textContent = fmtSubDelay(d);
   toast('Subtitles ' + fmtSubDelay(d), 900);
 }
@@ -640,7 +733,8 @@ async function play(fileId, restart) {
   await lib;
   await customElements.whenDefined('movi-player');
   if (current?.f !== f) return;                                  // closed or switched while loading
-  const saved = LS.get('pos:' + f.id);
+  const saved = posOf(f.id);
+  if (it.files.length > 1) LS.set('ver:' + it.key, { id: f.id, at: Date.now() });
   const startAt = !restart && saved && saved.t > 30 && saved.t < saved.d - 60 ? saved.t : 0;
   player = document.createElement('movi-player');
   player.setAttribute('controls', ''); player.setAttribute('crossorigin', 'anonymous');
@@ -684,9 +778,14 @@ async function play(fileId, restart) {
   player.addEventListener('loadedmetadata', trySeek);
   player.addEventListener('durationchange', trySeek);
   player.addEventListener('pause', savePosition);
-  player.addEventListener('ended', () => LS.del('pos:' + f.id));
+  player.addEventListener('ended', () => { LS.set('pos:' + f.id, { x: 1, at: Date.now() }); setSeen(it, true); });
   clearInterval(saveTimer);
-  saveTimer = setInterval(() => { if (player && !player.paused) savePosition(); }, 5000);
+  let creditTicks = 0;                                           // half a minute of credits, so a stray jump does not count
+  saveTimer = setInterval(() => {
+    if (!player || player.paused) return;
+    savePosition();
+    if (player.currentTime >= player.duration * SEEN_AT && ++creditTicks === 6) setSeen(it, true);
+  }, 5000);
   setTimeout(() => { trySeek(); player?.play?.().catch(() => {}); }, 300);
 }
 // Keyboard skip: same step as the player's own Skip buttons.
@@ -769,8 +868,8 @@ function closePlayer(fromHistory) {
 }
 window.addEventListener('popstate', () => { if (!$('#player').hidden) closePlayer(true); });
 // Phones may freeze or kill a backgrounded tab; keep the resume point current.
-document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
-window.addEventListener('pagehide', savePosition);
+document.addEventListener('visibilitychange', () => { if (!signedIn) return; if (document.hidden) { savePosition(); watchSync.flush(); } else syncNow(); });
+window.addEventListener('pagehide', () => { savePosition(); if (signedIn) watchSync.flush(); });
 if (history.state?.player) history.replaceState(null, '', location.href); // reloaded mid-film: no stale entry
 
 
@@ -848,9 +947,11 @@ function quality(f) {
   if (/720p/i.test(n) || (w && w < 1300)) return '720p';
   return '';
 }
+// Where PLAY would continue in this film, or null when it starts from the beginning.
+function resumeAt(it) { const p = posOf(playFile(it).id); return p && p.t > 30 && p.t < p.d - 60 ? p : null; }
 function progressOf(it) {
   let best = null;
-  for (const f of it.files) { const p = LS.get('pos:' + f.id); if (p && (!best || p.at > best.at)) best = { ...p, f }; }
+  for (const f of it.files) { const p = posOf(f.id); if (p && (!best || p.at > best.at)) best = { ...p, f }; }
   return best;
 }
 const I = {
@@ -858,6 +959,8 @@ const I = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
   star: '<svg class="star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.6L19 7.5"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   restart: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
 };
 function metaRow(it) {
@@ -883,7 +986,8 @@ function card(it, opts = {}) {
   return `<a class="card" href="#/t/${enc(it.key)}"${opts.related ? ` data-genres="${esc(JSON.stringify(it.meta?.genres || []))}" title="${esc(title(it) + ' · ' + (it.meta?.genres || []).join(', '))}"` : ''}>
     <div class="pos"><div class="ph">${opts.wide ? '' : esc(title(it))}</div>${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(title(it))}" data-fb="${esc(f.thumb || '')}" onerror="if(this.src!==this.dataset.fb)window.cofilmPosterFailed?.(this);if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
       ${q ? `<span class="q">${q}</span>` : ''}
-      ${pct > 1 ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}</div>
+      ${pct > 1 ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}
+      ${opts.dismiss ? `<button type="button" class="dismiss" data-dismiss="${esc(it.key)}" aria-label="Remove ${esc(title(it))} from Continue watching" title="Remove from Continue watching">${I.close}</button>` : ''}</div>
     ${opts.caption ? `<div class="cap">${esc(title(it))}</div><div class="sub">${esc(opts.caption)}</div>` : ''}</a>`;
 }
 function row(name, list, opts = {}) {
@@ -893,7 +997,7 @@ function row(name, list, opts = {}) {
     return `<section class="row recommend-section" data-row-key="${esc(key)}" data-primary-genre="${esc(opts.genre || '')}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
   }
   const railId = 'home-row-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `<section class="row browse-section ${opts.wide ? 'wide' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { wide: opts.wide, caption: opts.caption?.(it) })).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
+  return `<section class="row browse-section ${opts.wide ? 'wide' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { wide: opts.wide, dismiss: opts.dismiss, caption: opts.caption?.(it) })).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
 }
 function railArrows(cls, prev, next, label, id) {
   return `<button type="button" class="${cls}-prev lg" ${prev} aria-label="Previous ${label}" aria-controls="${id}" title="Previous ${label}" disabled><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="${cls}-next lg" ${next} aria-label="Next ${label}" aria-controls="${id}" title="Next ${label}"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>`;
@@ -933,24 +1037,24 @@ function viewHome() {
   const byAdded = [...items].sort((a, b) => b.added - a.added);
   hero.list = byAdded.filter(it => it.meta?.background).slice(0, 6);
   if (hero.idx >= hero.list.length) hero.idx = 0;
-  const cw = items.map(it => ({ it, p: progressOf(it) })).filter(x => x.p && x.p.t > 30 && x.p.t < x.p.d - 120).sort((a, b) => b.p.at - a.p.at).map(x => x.it);
+  const cw = items.filter(continuing).map(it => ({ it, p: progressOf(it) })).sort((a, b) => b.p.at - a.p.at).map(x => x.it);
   const rated = items.filter(it => parseFloat(it.meta?.rating) >= 7).sort((a, b) => parseFloat(b.meta.rating) - parseFloat(a.meta.rating));
   const slides = hero.list.map((it, i) => `<div class="slide ${i === hero.idx ? 'on' : ''}" data-i="${i}" aria-hidden="${i !== hero.idx}" ${i === hero.idx ? '' : 'inert'}>
       ${artBg(it)}
       <a class="hero-link" href="#/t/${enc(it.key)}" aria-label="View details for ${esc(title(it))}"></a>
       <div class="hcontent">${titleBlock(it)}${metaRow(it)}<p class="desc">${esc(it.meta?.desc || '')}</p>
-        <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}${progressOf(it)?.t > 30 ? 'RESUME' : 'PLAY'}</button>
+        <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}${resumeAt(it) ? 'RESUME' : 'PLAY'}</button>
         </div></div></div>`).join('');
   return `${hero.list.length ? `<section class="hero">${slides}
       <div class="dots" data-hero-controls role="group" aria-label="Slideshow navigation">${hero.list.map((_, i) => `<button type="button" data-slide="${i}" class="${i === hero.idx ? 'on' : ''}" aria-current="${i === hero.idx}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
-      ${row('Continue watching', cw, { wide: true, caption: it => { const p = progressOf(it); return `${fmtTime(p.d - p.t)} left`; } })}
+      ${row('Continue watching', cw, { wide: true, dismiss: true, caption: it => { const p = progressOf(it); return `${fmtTime(p.d - p.t)} left`; } })}
       ${row('Recently added', byAdded.slice(0, 20))}
       ${row('Top rated', rated)}
     </div>`;
 }
 // ---------- Movies page: filters (remembered for this visit) ----------
-const MOVIE_VIEW_DEFAULT = { genre: '', decade: '', country: '', only4k: false, page: 1 };
+const MOVIE_VIEW_DEFAULT = { genre: '', decade: '', country: '', only4k: false, unwatched: false, page: 1 };
 // Every page load starts from the poster helix. A choice made earlier (including an old sort from before the sort control was
 // removed) used to be remembered across reloads and silently kept the page on the poster grid; now it lasts only for this visit.
 LS.del('view:movies');
@@ -962,7 +1066,7 @@ function stopMovieGalaxy() {
 const movieView = () => ({ ...MOVIE_VIEW_DEFAULT, ...LS.get('view:movies', {}) });
 const countriesOf = it => String(it.meta?.country || '').split(',').map(s => s.trim()).filter(Boolean);
 function movieFacts(it) {
-  return { it, title: title(it), year: parseInt(yearOf(it), 10) || null, countries: countriesOf(it), genres: it.meta?.genres || [], rating: parseFloat(it.meta?.rating) || 0, is4k: quality(it.files[0]) === '4K', added: it.added };
+  return { it, title: title(it), year: parseInt(yearOf(it), 10) || null, countries: countriesOf(it), genres: it.meta?.genres || [], rating: parseFloat(it.meta?.rating) || 0, is4k: quality(it.files[0]) === '4K', seen: isSeen(it), added: it.added };
 }
 // Keep the keyboard position after the page redraws. A <select> must never be focused from code on a touch screen:
 // iPhone Safari answers by opening its picker (that was the stray "Recently Added" popup after Reset).
@@ -975,7 +1079,7 @@ function keepFocus(selector) {
 function setMovieView(patch, focus) {
   const prev = movieView();
   const next = { ...prev, ...patch };
-  for (const k of ['genre', 'decade', 'country', 'only4k']) {
+  for (const k of ['genre', 'decade', 'country', 'only4k', 'unwatched']) {
     if (k in patch && patch[k] !== prev[k]) next.page = 1;
   }
   LS.set('view:movies', next);
@@ -1003,7 +1107,7 @@ function syncMovieMenu() {
 }
 function movieDock(view, genres, decades, countries, meta) {
   const active = moviesFlowActive(view);      // something is chosen: Reset is offered
-  const chip = (name, text) => `<button type="button" class="movie-chip${movieMenuOpen === name ? ' open' : ''}${view[name] ? ' set' : ''}" data-movie-panel="${name}" aria-haspopup="listbox" aria-expanded="${movieMenuOpen === name}">${esc(text)}</button>`;
+  const chip = (name, text, short) => `<button type="button" class="movie-chip${movieMenuOpen === name ? ' open' : ''}${view[name] ? ' set' : ''}" data-movie-panel="${name}" aria-haspopup="listbox" aria-expanded="${movieMenuOpen === name}">${view[name] ? esc(text) : `<span class="chip-long">${esc(text)}</span><span class="chip-short">${esc(short)}</span>`}</button>`;
   const pages = meta.flow && meta.pages > 1      // page controls belong to the poster grid only; the helix holds every film
     ? `<div class="movie-dock-pages">
       <button type="button" class="movie-dock-page" data-movie-page="prev" aria-label="Previous page"${meta.page <= 1 ? ' disabled' : ''}>\u2039</button>
@@ -1017,10 +1121,11 @@ function movieDock(view, genres, decades, countries, meta) {
       ${movieChoice('country', 'Country', [['', 'All countries'], ...countries.map(c => [c, c])], view.country)}
     </div></div>
     <div class="movie-bar lg" role="group" aria-label="Filter movies">
-      ${chip('genre', view.genre || 'All genres')}
-      ${chip('decade', view.decade ? view.decade + 's' : 'All decades')}
-      ${chip('country', view.country || 'All countries')}
+      ${chip('genre', view.genre || 'All genres', 'Genre')}
+      ${chip('decade', view.decade ? view.decade + 's' : 'All decades', 'Decade')}
+      ${chip('country', view.country || 'All countries', 'Country')}
       <button type="button" class="movie-chip${view.only4k ? ' open' : ''}" data-movie-4k aria-pressed="${!!view.only4k}">4K only</button>
+      <button type="button" class="movie-chip${view.unwatched ? ' open' : ''}" data-movie-unwatched aria-pressed="${!!view.unwatched}">Unwatched</button>
       ${active ? '<button type="button" class="movie-chip movie-chip-reset" data-movie-reset>Reset</button>' : ''}
     </div>
     <span class="movie-ind lg" data-movie-ind aria-hidden="true"></span>
@@ -1146,70 +1251,37 @@ function viewPerson(id) {
 }
 
 // ---------- external ratings (IMDb / Rotten Tomatoes / Douban), fetched by a GitHub Action, encrypted ----------
-let ratingsKey = null;
-const ratingHashes = new Map(), ratingHashDone = new Map();
-async function migrateLegacyBrowser() {
-  const link = LS.get('od:link');
-  if (link) {
-    const derived = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('cofilm-ratings:' + link.trim()));
-    LS.set('cofilm:rating-archive-key', [...new Uint8Array(derived)]);
-  }
-  for (const key of ['od:link', 'od:token', 'od:files', 'od:listedAt']) LS.del(key);
-}
-async function rKey() {
-  if (ratingsKey) return ratingsKey;
-  const bytes = LS.get('cofilm:rating-archive-key');
-  if (!Array.isArray(bytes) || bytes.length !== 32) return null;
-  const raw = Uint8Array.from(bytes);
-  ratingsKey = {
-    aes: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']),
-    hmac: await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
-  };
-  return ratingsKey;
-}
+// Keys of the share-link era: the private link, its listing and the key of the old public ratings file.
+for (const key of ['od:link', 'od:token', 'od:files', 'od:listedAt', 'cofilm:rating-archive-key']) LS.del(key);
+// Scores come from ratings.json in the app folder, written by scripts/ratings.mjs. The last copy paints at once.
+let ratingsFile = null;
 async function loadRatings() {
+  if (!state.ratings) { const c = LS.get('cofilm:ratings'); if (c) { ratingsFile = { data: c }; state.ratings = c.items || {}; applyErotic(); } }
   try {
-    const k = await rKey(); if (!k) return;
-    const f = await (await fetch('ratings.enc.json?t=' + Date.now(), { cache: 'no-store' })).json();
-    const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b(f.iv) }, k.aes, b(f.data));
-    state.ratings = JSON.parse(new TextDecoder().decode(plain)).items || {};
-    render();
-    applyErotic();
-  } catch (e) { console.warn('ratings', e); state.ratings ||= {}; scheduleRender(); }
+    const file = await graph.readApp('ratings.json', ratingsFile);
+    if (file && file !== ratingsFile && file.data?.items) {
+      ratingsFile = file; state.ratings = file.data.items;
+      LS.set('cofilm:ratings', { items: file.data.items, overrides: file.data.overrides });
+      applyErotic(); scheduleRender();
+    }
+  } catch (e) { console.warn('ratings', e); }
+  state.ratings ||= {};
 }
-function ratingHash(id) {
-  if (!ratingHashes.has(id)) ratingHashes.set(id, (async () => {
-    const k = await rKey(); if (!k) return null;
-    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k.hmac, new TextEncoder().encode(id)));
-    return [...sig].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
-  })().catch(() => null).then(h => { ratingHashDone.set(id, h); return h; }));
-  return ratingHashes.get(id);
-}
-function ratingsOf(it) {
-  const id = it.meta?.id; if (!id || !/^tt/.test(id) || !state.ratings) return null;
-  if (!ratingHashDone.has(id)) { if (!ratingHashes.has(id)) ratingHash(id).then(onPage(it)); return null; }
-  return state.ratings[ratingHashDone.get(id)] || null;
-}
+const ratingsOf = it => state.ratings?.[it.meta?.id] || null;
 
 // ---------- Erotic genre: films flagged by the ratings job (Douban "erotic" genre or TMDB erotic/softcore tags)
-// plus manual overrides (overrides.json holds hashed IMDb IDs, so it does not reveal titles). Erotic films get only this one genre.
-let overrides = null;
-async function applyErotic() {
+// plus the manual lists (IMDb IDs) in ratings.json. Erotic films get only this one genre.
+function applyErotic() {
   if (!state.ratings) return;
-  if (!overrides) { try { overrides = await (await fetch('overrides.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch { overrides = {}; } }
-  const add = new Set(overrides.erotic || []), remove = new Set(overrides.notErotic || []);
-  const films = state.items.filter(it => /^tt/.test(it.meta?.id || '')), ids = films.map(it => it.meta.id);
-  const hashes = await Promise.all(ids.map(ratingHash));
+  const o = ratingsFile?.data?.overrides || {}, add = new Set(o.erotic || []), remove = new Set(o.notErotic || []);
   let changed = false;
-  for (const [i, it] of films.entries()) {
-    const m = it.meta, h = hashes[i];
-    if (m?.id !== ids[i]) continue;
-    const ero = !remove.has(h) && (add.has(h) || !!state.ratings[h]?.ero);
+  for (const it of state.items) {
+    const m = it.meta, id = m?.id; if (!/^tt/.test(id || '')) continue;
+    const ero = !remove.has(id) && (add.has(id) || !!state.ratings[id]?.ero);
     if (ero && !(m.genres.length === 1 && m.genres[0] === 'Erotic')) { it.meta = { ...m, origGenres: m.origGenres || m.genres, genres: ['Erotic'] }; changed = true; }
     if (!ero && m.origGenres) { it.meta = { ...m, genres: m.origGenres, origGenres: undefined }; changed = true; }
   }
-  if (changed) render();
+  if (changed) scheduleRender();
 }
 
 // Legacy metadata did not identify its rating source. Never label a TMDB fallback as IMDb.
@@ -1277,9 +1349,8 @@ document.addEventListener('error', e => {
 function viewDetail(key) {
   const it = itemOf(key);
   if (!it) return '<div class="page"><p class="empty">Title not found.</p></div>';
-  const m = it.meta || {}, f = it.files[0], pr = progressOf(it);
+  const m = it.meta || {}, f = playFile(it), pr = resumeAt(it), resume = !!pr, seen = isSeen(it);
   setAmbient(bgOf(it));
-  const resume = pr && pr.t > 30 && pr.t < pr.d - 60;
   const infos = [
     ['Type', 'Film'], ['Released', m.year || it.parsed.year], ['Runtime', fmtRuntime(m.runtime)], ['Genres', (m.genres || []).join(', ')],
     ['Ratings', '__RATINGS__'], ['Director', (m.director || []).join(', ')], ['Cast', (m.cast || []).slice(0, 4).join(', ')], ['Country', m.country],
@@ -1321,13 +1392,15 @@ function viewDetail(key) {
   const subsTxt = f.subs.length ? 'Subtitles: ' + f.subs.map(s => s.name.split('.').pop().toUpperCase()).join('/') : '';
   return `<div class="detail">${artBg(it)}
     <div class="dtop"><div class="dleft">${titleBlock(it)}${metaRow(it)}
-      <p class="desc">${esc(m.desc || 'No details found for this title. Use the edit button below to fix the match.')}</p>
+      <p class="desc">${esc(m.desc || 'No details found for this title. Use Fix match below to choose the right film.')}</p>
       <div class="hbtns">
         <button class="pill" data-play="${esc(f.id)}">${I.play}${resume ? 'RESUME ' + fmtTime(pr.t) : 'PLAY'}</button>
         ${resume ? `<button class="glass-action restart lg" data-play="${esc(f.id)}" data-restart aria-label="Start over" title="Start over">${I.restart}</button>` : ''}
         ${(() => { const tr = trailerOf(it); return tr?.key ? `<a class="glass-action trailer lg" href="https://www.youtube.com/watch?v=${esc(tr.key)}" target="_blank" rel="noopener" data-trailer="${esc(tr.key)}" data-trailer-title="${esc(title(it))}">${I.yt}TRAILER</a>` : ''; })()}
+        <button type="button" class="glass-action restart seen lg${seen ? ' on' : ''}" data-seen aria-pressed="${seen}" aria-label="Watched" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${I.check}</button>
       </div>
-      <div class="fileinfo">${it.files.length === 1 ? `${esc(f.name)}<br>${[fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).join(' · ')}` : `${it.files.length} files · ${fmtSize(it.files.reduce((a, x) => a + x.size, 0))}`}</div>
+      ${it.files.length > 1 ? `<div class="versions" role="group" aria-label="Version">${it.files.map(x => `<button type="button" class="version${x === f ? ' on' : ''}" data-version="${esc(x.id)}" aria-pressed="${x === f}" title="${esc(x.name)}">${esc([heightLabel(videoHeight(x)), fmtSize(x.size)].filter(Boolean).join(' · '))}</button>`).join('')}</div>` : ''}
+      <div class="fileinfo">${esc(f.name)}<br>${[fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).join(' · ')}<br><button type="button" class="fixlink" data-fix>Fix match</button></div>
     </div>
     <div class="infobox lg"><dl>${infos.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === '__RATINGS__' ? ratingsHtml(it) : esc(v)}</dd>`).join('')}</dl></div></div>
     ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${esc(p.n + (p.r ? ', ' + p.r : ''))}">${inner}</a>` : `<div class="person">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
@@ -1904,7 +1977,7 @@ function openSetup() {
   $('#setup').hidden = false;
 }
 function signOut() {
-  auth.signOut();
+  auth.signOut(); watchSync.stop();
   signedIn = false;
   for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
   Object.assign(state, { items: [], byKey: new Map(), byFile: new Map(), listedAt: 0 });
@@ -1918,8 +1991,7 @@ $('#msSignIn').onclick = async () => {
     if (await auth.signInSilently()) {
       signedIn = true;
       for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
-      await migrateLegacyBrowser();
-      render(); load(); loadRatings();
+      render(); load(); syncNow();
     } else await auth.signIn(location.hash);
   } catch { openSetup(); $('#codeMsg').textContent = 'Could not start Microsoft sign-in. Please try again.'; }
 };
@@ -1932,6 +2004,39 @@ $('#saveLink').onclick = () => {
 };
 $('#cancelSetup').onclick = () => { if (signedIn) $('#setup').hidden = true; };
 $('#clearCache').onclick = () => { Object.keys(localStorage).filter(k => /^(meta[0-9]?|tmdbc|tmdbp|tmdbt|tmdbw):/.test(k)).forEach(k => localStorage.removeItem(k)); $('#setup').hidden = true; load(true); };
+
+// ---------- Fix match: point a film at the right IMDb page ----------
+let fixing = null;
+function openFix(it) {
+  fixing = it;
+  $('#fixFile').textContent = it.files[0].name;
+  $('#fixInput').value = fixOf(it.key) || '';
+  $('#fixAuto').hidden = !fixOf(it.key);
+  $('#fixMsg').textContent = '';
+  $('#fix').hidden = false; $('#fixInput').focus();
+}
+function closeFix() {
+  if ($('#fix').hidden) return false;
+  $('#fix').hidden = true; fixing = null; keepFocus('[data-fix]');
+  return true;
+}
+async function submitFix(id) {
+  const it = fixing, buttons = [$('#fixSave'), $('#fixAuto')];
+  if (!it || buttons[0].disabled) return;
+  buttons.forEach(b => { b.disabled = true; }); $('#fixMsg').textContent = 'Looking it up\u2026';
+  let ok = false; try { ok = await saveFix(it, id); } catch (e) { console.warn('fix match', e); }
+  buttons.forEach(b => { b.disabled = false; });
+  if (fixing !== it) return;
+  if (ok) { closeFix(); render(); toast(`Matched to ${title(it)}`, 3000); }
+  else $('#fixMsg').textContent = id ? 'No film found for this ID. Check the link and try again.' : 'No automatic match found.';
+}
+$('#fixForm').onsubmit = e => {
+  e.preventDefault();
+  const id = imdbIdIn($('#fixInput').value);
+  if (id) submitFix(id); else $('#fixMsg').textContent = 'Paste an IMDb link or an ID such as tt0083658.';
+};
+$('#fixAuto').onclick = () => submitFix('');
+$('#fixCancel').onclick = closeFix;
 
 // ---------- resize: one layout pass per frame ----------
 // Lenses and the light-theme fade are costly to rebuild, so they wait until the resizing settles.
@@ -1982,7 +2087,18 @@ document.addEventListener('click', e => {
   const pl = t.closest('[data-play]');
   if (pl) { e.preventDefault(); closeSearch(); play(pl.dataset.play, pl.hasAttribute('data-restart')); return; }
   const pi = t.closest('[data-play-item]');
-  if (pi) { const it = itemOf(pi.dataset.playItem); if (it) play((progressOf(it)?.f || it.files[0]).id); return; }
+  if (pi) { const it = itemOf(pi.dataset.playItem); if (it) play(playFile(it).id); return; }
+  const dis = t.closest('[data-dismiss]');
+  if (dis) { e.preventDefault(); const it = itemOf(dis.dataset.dismiss); if (it) { dismissContinue(it); render(); } return; }
+  const here = routeInfo().name === 'detail' && t.closest('[data-seen],[data-version],[data-fix]') ? itemOf(routeInfo().arg) : null;
+  if (here) {
+    if (t.closest('[data-fix]')) { openFix(here); return; }
+    const ver = t.closest('[data-version]')?.dataset.version;
+    if (ver) { LS.set('ver:' + here.key, { id: ver, at: Date.now() }); render(); keepFocus(`[data-version="${CSS.escape(ver)}"]`); return; }
+    const on = !isSeen(here);
+    setSeen(here, on); render(); keepFocus('[data-seen]'); toast(on ? 'Marked as watched' : 'Marked as unwatched', 2000);
+    return;
+  }
   const sub = t.closest('[data-sub-shift]');
   if (sub) { const v = Number(sub.dataset.subShift); if (v) shiftSubs(v); else setSubDelay(0); return; }
   if (t.closest('[data-back]')) { e.preventDefault(); if (history.length > 1) history.back(); else location.hash = '#/'; return; }
@@ -2009,6 +2125,7 @@ document.addEventListener('click', e => {
   if (dockPanel) { const n = dockPanel.dataset.moviePanel; movieMenuOpen = movieMenuOpen === n ? '' : n; syncMovieMenu(); return; }
   if (movieMenuOpen && !t.closest('[data-movie-dock]')) { movieMenuOpen = ''; syncMovieMenu(); }
   if (t.closest('[data-movie-4k]')) { leaveHelixThen({ only4k: !movieView().only4k }, '[data-movie-4k]'); return; }
+  if (t.closest('[data-movie-unwatched]')) { leaveHelixThen({ unwatched: !movieView().unwatched }, '[data-movie-unwatched]'); return; }
   if (t.closest('[data-movie-reset]')) { LS.del('view:movies'); render(); keepFocus('[data-movie-panel]'); return; }
   if (t.closest('[data-close-search]')) { closeSearch(); return; }
   if (t.closest('#search .card')) { closeSearch(); return; }
@@ -2039,6 +2156,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (closeTrailer()) return;
   if (movieMenuOpen) { movieMenuOpen = ''; syncMovieMenu(); return; }
+  if (closeFix()) return;
   if (!$('#player').hidden && !document.fullscreenElement) closePlayer();
   else if (!$('#search').hidden) closeSearch();
   else if (signedIn && !$('#setup').hidden) $('#setup').hidden = true;
@@ -2050,9 +2168,8 @@ async function start() {
     await auth.finishSignIn();
     signedIn = Boolean(await auth.getAccessToken());
     if (!oldSession || !signedIn) for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
-    await migrateLegacyBrowser();
     if (!signedIn) openSetup();
-    else { render(); load(); loadRatings(); if (location.hash === '#settings') openSetup(); }
+    else { render(); load(); syncNow(); if (location.hash === '#settings') openSetup(); }
   } catch {
     openSetup(); $('#codeMsg').textContent = 'Microsoft sign-in did not finish. Please try again.';
   }

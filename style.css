@@ -667,3 +667,26 @@ html.movies-dark #ambient{display:none!important}
   #setup:not(.signed-in):not(.x)::before{background-position:40% 50%}
   #setup:not(.signed-in):not(.x)::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}
 }
+
+/* Watched toggle, version choice, Fix match, and removing a film from Continue watching. */
+.glass-action.seen svg{opacity:.75;transition:opacity .2s}
+.glass-action.seen.on.lg{background:rgba(255,255,255,.92)!important;color:#14161b;text-shadow:none}
+.glass-action.seen.on svg{opacity:1;stroke-width:2.6}
+.versions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.version{padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.22);color:rgba(255,255,255,.82);font:inherit;font-size:13px;cursor:pointer}
+.version.on{background:rgba(255,255,255,.92);border-color:transparent;color:#14161b;font-weight:600}
+.versions + .fileinfo{margin-top:12px}
+.fixlink{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fixlink:hover{color:#fff}
+:is(.version,.fixlink,.dismiss):focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
+#fixFile{word-break:break-all}
+#fixMsg:empty,#fix [hidden]{display:none!important}
+#fix .actions{flex-wrap:wrap;margin-bottom:0}
+.dismiss{position:absolute;top:8px;right:8px;z-index:3;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.58);color:#fff;cursor:pointer;opacity:0;transition:opacity .2s}
+.dismiss::before{content:"";position:absolute;inset:-8px}
+.dismiss svg{width:15px;height:15px}
+.card:hover .dismiss,.dismiss:focus-visible{opacity:1}
+@media (hover:none){.dismiss{opacity:1}}
+.chip-short{display:none}
+@media (max-width:600px){.chip-long{display:none}.chip-short{display:inline}.movie-chip{overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:360px){.movie-chip{padding:8px 2px;font-size:10.5px}}

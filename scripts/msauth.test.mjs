@@ -83,7 +83,7 @@ async function authenticated(t, reply = result('first-token', 'first-refresh')) 
   return { env, auth };
 }
 
-test('uses the consumers authority, read-only scope, fresh state and S256 PKCE', async t => {
+test('uses the consumers authority, least-privilege scopes, fresh state and S256 PKCE', async t => {
   const env = browser(t);
   const auth = createMicrosoftAuth(settings);
   await auth.signIn('/t/some-title');
@@ -94,7 +94,7 @@ test('uses the consumers authority, read-only scope, fresh state and S256 PKCE',
   assert.equal(url.origin + url.pathname, `${authority}/authorize`);
   assert.deepEqual(Object.fromEntries(params), {
     client_id: clientId, redirect_uri: redirectUri, response_type: 'code', response_mode: 'query',
-    scope: 'Files.Read offline_access', state: params.get('state'),
+    scope: 'Files.Read Files.ReadWrite.AppFolder offline_access', state: params.get('state'),
     code_challenge: params.get('code_challenge'), code_challenge_method: 'S256'
   });
   assert.match(params.get('state'), /^[A-Za-z0-9_-]{43}$/);
@@ -111,7 +111,7 @@ test('uses the consumers authority, read-only scope, fresh state and S256 PKCE',
   assert.deepEqual(Object.fromEntries(new URL(at).searchParams), { keep: 'hello world' });
   assert.equal(new URL(at).hash, '#/t/some-title');
   assert.deepEqual(body, {
-    client_id: clientId, scope: 'Files.Read offline_access', grant_type: 'authorization_code',
+    client_id: clientId, scope: 'Files.Read Files.ReadWrite.AppFolder offline_access', grant_type: 'authorization_code',
     code: 'synthetic-code', redirect_uri: redirectUri, code_verifier: body.code_verifier
   });
   assert.match(body.code_verifier, /^[A-Za-z0-9_-]{43}$/);
@@ -183,7 +183,7 @@ test('refreshes near expiry and on force, coalesces calls and tracks refresh-tok
   assert.deepEqual(await Promise.all([auth.getAccessToken(), auth.getAccessToken({ force: true })]), ['rotated-token', 'rotated-token']);
   assert.equal(env.requests.length, 2);
   assert.deepEqual(env.requests[1].body, {
-    client_id: clientId, scope: 'Files.Read offline_access', grant_type: 'refresh_token', refresh_token: 'first-refresh'
+    client_id: clientId, scope: 'Files.Read Files.ReadWrite.AppFolder offline_access', grant_type: 'refresh_token', refresh_token: 'first-refresh'
   });
   env.respond(() => result('new-token'));
   assert.equal(await auth.getAccessToken({ force: true }), 'new-token');
