@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 const root = new URL('../', import.meta.url);
-const source = fs.readFileSync(new URL('app.js', root), 'utf8');
+const source = fs.readFileSync(new URL('lib/player.mjs', root), 'utf8');
 const version = source.match(/const MOVI_VERSION = '(\d+\.\d+\.\d+)'/)?.[1];
 const dir = new URL(`vendor/movi-player/${version}/`, root);
 
@@ -34,7 +34,7 @@ function loaderFixture(imports, patience = 20) {
   assert.ok(start >= 0 && end > start);
   const calls = [], warns = [];
   const context = {
-    PLAYER_CDN: 'cdn', PLAYER_LOCAL: 'local', PLAYER_CDN_PATIENCE_MS: patience, setTimeout, clearTimeout, Promise, Error,
+    PLAYER_CDN: 'cdn', PLAYER_LOCAL: 'local', PLAYER_PATIENCE_MS: patience, setTimeout, clearTimeout, Promise, Error,
     console: { warn: (...a) => warns.push(a) }, playerLib: null,
     __imp: url => { calls.push(url); return imports[url](); },
   };
@@ -42,20 +42,27 @@ function loaderFixture(imports, patience = 20) {
   vm.runInNewContext(code + ';this.loadPlayerLib=loadPlayerLib;this.reset=()=>{playerLib=null}', context);
   return { load: context.loadPlayerLib, calls, warns };
 }
-test('the CDN is used when it works, and the local copy is never requested', async () => {
+test('this site\'s own copy is used when it works, and the CDN is never contacted', async () => {
   const f = loaderFixture({ cdn: async () => 'cdn-module', local: async () => 'local-module' });
-  assert.equal(await f.load(), 'cdn-module');
-  assert.deepEqual(f.calls, ['cdn']);
+  assert.equal(await f.load(), 'local-module');
+  assert.deepEqual(f.calls, ['local']);
   assert.equal(f.warns.length, 0);
 });
-test('a failing CDN falls back to the local copy', async () => {
-  const f = loaderFixture({ cdn: async () => { throw new Error('offline'); }, local: async () => 'local-module' });
-  assert.equal(await f.load(), 'local-module');
-  assert.deepEqual(f.calls, ['cdn', 'local']);
+test('a failing own copy falls back to the CDN', async () => {
+  const f = loaderFixture({ local: async () => { throw new Error('offline'); }, cdn: async () => 'cdn-module' });
+  assert.equal(await f.load(), 'cdn-module');
+  assert.deepEqual(f.calls, ['local', 'cdn']);
 });
-test('a CDN that never answers falls back to the local copy after the patience window', async () => {
-  const f = loaderFixture({ cdn: () => new Promise(() => {}), local: async () => 'local-module' });
-  assert.equal(await f.load(), 'local-module');
+test('an own copy that never answers falls back to the CDN after the patience window', async () => {
+  const f = loaderFixture({ local: () => new Promise(() => {}), cdn: async () => 'cdn-module' });
+  assert.equal(await f.load(), 'cdn-module');
+});
+test('the browser may only run the CDN file if it is byte for byte the vendored one', () => {
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const { integrity } = JSON.parse(html.match(/<script type="importmap">(.+?)<\/script>/)[1]);
+  const hash = 'sha384-' + crypto.createHash('sha384').update(fs.readFileSync(new URL('element.js', dir))).digest('base64');
+  assert.deepEqual(integrity, { [`https://cdn.jsdelivr.net/npm/movi-player@${version}/dist/element.js`]: hash });
+  assert.ok(html.indexOf('type="importmap"') < html.indexOf('modulepreload'), 'older browsers ignore an import map that follows a module');
 });
 test('when both fail the error surfaces and the next PLAY tries again', async () => {
   let ok = false;

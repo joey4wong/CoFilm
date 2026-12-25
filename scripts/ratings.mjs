@@ -6,7 +6,7 @@ import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf } from '../lib/catalog.mjs';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, searchTmdb } from '../lib/catalog.mjs';
 import { libraryRecord } from '../lib/sync.mjs';
 
 const TMDB = process.env.TMDB_KEY;
@@ -30,23 +30,10 @@ const fixes = state?.data?.fix || {}, records = known?.data?.films || {};
 
 // ---- which film is it? A match fixed by hand, then what CoFilm already worked out, then the same TMDB search as the site. ----
 const tm = async p => (await get(`https://api.themoviedb.org/3${p}${p.includes('?') ? '&' : '?'}api_key=${TMDB}`)).json();
-async function search(p) {
-  for (const t of /^the /i.test(p.title) ? [p.title, p.title.slice(4)] : [p.title]) for (const yp of p.year ? [`&year=${p.year}`, ''] : ['']) {
-    let best = null, bs = 0;
-    for (const x of (await tm(`/search/movie?query=${encodeURIComponent(t)}${yp}`)).results || []) {
-      const y = parseInt((x.release_date || '0').slice(0, 4), 10), dy = p.year && y ? Math.abs(y - p.year) : 0;
-      if (p.year && y && dy > 1) continue;
-      const s = Math.max(tscore(x.title, t), tscore(x.original_title, t)) - dy * .3 + Math.min(x.popularity || 0, 50) / 100 + (x.poster_path ? .2 : 0);
-      if (s > bs) { bs = s; best = x; }
-    }
-    if (best && bs >= 1) return best.id;
-  }
-  return null;
-}
 async function identify(key, p) {
   const fix = fixes[key] && !fixes[key].x ? fixes[key].id : null, rec = records[key];
   if (rec?.full && (!fix || rec.id === fix)) return rec;
-  const id = fix ? (await tm(`/find/${fix}?external_source=imdb_id`)).movie_results?.[0]?.id : await search(p);
+  const id = fix ? (await tm(`/find/${fix}?external_source=imdb_id`)).movie_results?.[0]?.id : await searchTmdb(p, tm);
   if (!id) return rec && (!fix || rec.id === fix) ? rec : fix ? { id: fix, title: p.title, year: p.year } : null;
   const d = await tm(`/movie/${id}?append_to_response=external_ids,translations,alternative_titles,keywords`);
   const imdb = fix || d.external_ids?.imdb_id || d.imdb_id;

@@ -3,16 +3,20 @@
 A static, browser-only OneDrive movie library. GitHub Pages serves native JavaScript modules and CSS; no framework, install step, server, or bundler is required.
 
 ## Structure
-- `app.js`: browser UI, OneDrive access, cached metadata and playback orchestration.
+- `app.js`: the pages (Home, Movies, film, person, search), the library, watch state and sign-in.
+- `lib/player.mjs`: opening and closing a film, resume, subtitle timing, player keys. It gets what it needs from the page through `connectPlayer()`.
+- `lib/od-source.mjs`: OneDrive read-ahead for the player. `lib/subtitles.mjs`: subtitle files and subtitles inside MP4s.
+- `lib/metadata.mjs`: TMDB and Cinemeta lookups with their cache. `lib/graph.mjs`: OneDrive requests, with retries when it is busy.
+- `lib/glass.mjs`: Liquid Glass lenses. `lib/rails.mjs`: cast and poster rails. `lib/base.mjs`: small shared helpers.
 - `lib/catalog.mjs`: shared filename parsing, stable library keys, title matching and cache rules.
 - `lib/sync.mjs`: watch state shared between devices (merge rules, saving) and the film list for the ratings job.
-- `theme.js` / `style.css`: automatic theme, common geometry and refractive glass.
+- `style.css`: the one (dark) look.
 - `scripts/ratings.mjs`: IMDb (via Cinemeta), Rotten Tomatoes critics and Douban lookups, run by GitHub Actions.
-- `vendor/movi-player/`: self-hosted backup of the pinned player (`element.js` embeds its WASM; `SOURCE.json` records the SHA-256).
-- `scripts/vendor-movi.mjs`: refreshes that copy. Upgrade with `node scripts/vendor-movi.mjs <version>`, then set `MOVI_VERSION` in `app.js` to match; `npm run check` fails if the two or the checksum disagree.
+- `vendor/movi-player/`: self-hosted copy of the pinned player (`element.js` embeds its WASM; `SOURCE.json` records the SHA-256).
+- `scripts/vendor-movi.mjs`: refreshes that copy. Upgrade with `node scripts/vendor-movi.mjs <version>`, which also updates `MOVI_VERSION` and the checksum in `index.html`; `npm run check` fails if the two or the checksum disagree.
 - `scripts/ratings-store.mjs`: rating file rules: fail-closed reading, merging, and when a film is due again.
 
-The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during ordinary browsing. It loads from jsDelivr, pinned to one exact version; if the CDN fails or does not answer within 12 seconds, the byte-identical copy in `vendor/movi-player/<version>/` (served by this site, ~3.6 MB gzipped) is used instead. Cached titles appear before OneDrive revalidation; fresh metadata is not fetched or processed twice.
+The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during ordinary browsing. It loads from this site (`vendor/movi-player/<version>/`, ~3.7 MB gzipped); if that fails or takes longer than 12 seconds, the byte-identical file on jsDelivr is used instead, and the browser refuses it unless its checksum matches. Cached titles appear before OneDrive revalidation; fresh metadata is not fetched or processed twice.
 
 ## Using the site
 - **Movies page**: every film on a helix, newest first; filter by genre, decade, country, 4K only or Unwatched to get a grid. The choice lasts for this visit.
@@ -26,6 +30,8 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 - **Player keys**: Space pause/play, F fullscreen, M mute, Up/Down volume, Left/Right skip 10 seconds, Z/X subtitles 0.5 s earlier/later (with Shift 0.1 s; also the −/+ buttons at the top, remembered per file). Cmd/Ctrl/Alt combinations are left to the browser.
 
 ## Check changes
+A release changes the `?v=` number everywhere at once (`index.html`, `app.js` and the imports in `lib/`): two numbers for one file would load it twice. The tests check this.
+
 Use Node.js 22+ and run `npm run check`. There are no npm dependencies to install. This checks syntax, local HTML assets and the automated tests. The same checks run on pushes and pull requests.
 
 ## Ratings job
@@ -40,4 +46,4 @@ Use Node.js 22+ and run `npm run check`. There are no npm dependencies to instal
 CoFilm signs in with a personal Microsoft account using authorization code with PKCE and delegated Graph access. It reads that account's own root Films folder and can write only to its own app folder (OneDrive > Apps). No anonymous link or client secret is needed. This public Pages shell cannot access any files unless Microsoft authorizes the signed-in account. Tokens and the file index stay in the browser tab's session storage; download URLs are requested when playing and not saved there. Watch state is kept on the device and in the app folder; the optional TMDB key and player preferences stay on the device.
 
 ## Deliberately unchanged
-Playback range caching, resume positions, sidecar and embedded MP4 (mov_text) subtitle loading, movie-grid columns, cast paging and poster-arrow click isolation are not rewritten by this maintenance pass. Further module extraction should be incremental, not a framework migration.
+Playback range caching, resume positions, sidecar and embedded MP4 (mov_text) subtitle loading, movie-grid columns, cast paging and poster-arrow click isolation keep their behaviour. Further module extraction should be incremental, not a framework migration.

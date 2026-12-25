@@ -29,3 +29,29 @@ test('will not send an account authorization token to a different origin', async
   await assert.rejects(() => g.get('https://example.net/v1.0/page2'), /Unexpected Graph endpoint/);
   assert.equal(requested,false);
 });
+const busy = (status, after) => ({ status, ok: false, headers: new Headers(after ? { 'Retry-After': String(after) } : {}) });
+function busyFixture(answers) {
+  const waits = [], sent = [];
+  const g = createGraph(async () => 'fake', async (url, init) => { sent.push(init); return answers.shift(); }, async ms => { waits.push(ms); });
+  return { g, waits, sent };
+}
+test('a busy OneDrive is asked again after the time it names, or after 1, 2, 4 seconds', async () => {
+  const f = busyFixture([busy(429, 7), busy(503), ok({ fine: true })]);
+  assert.deepEqual(await f.g.get('/me'), { fine: true }); assert.deepEqual(f.waits, [7000, 2000]);
+});
+test('it gives up after three retries, and never waits longer than a viewer would', async () => {
+  const f = busyFixture([1, 2, 3, 4, 5].map(() => busy(429)));
+  await assert.rejects(f.g.get('/me'), e => e.status === 429 && /OneDrive is busy. Try again in a moment/.test(e.message)); assert.deepEqual(f.waits, [1000, 2000, 4000]);
+  const long = busyFixture([busy(429, 300)]);
+  await assert.rejects(long.g.get('/me'), /Try again in 5 minutes/); assert.deepEqual(long.waits, []);
+});
+test('errors that waiting cannot cure are not retried', async () => {
+  const f = busyFixture([busy(404)]);
+  await assert.rejects(f.g.get('/me'), e => e.status === 404 && e.message === 'OneDrive returned 404'); assert.deepEqual(f.waits, []);
+});
+test('saving waits its turn too, except the last save while the page closes', async () => {
+  const f = busyFixture([busy(429, 2), ok({ eTag: 'b' })]);
+  assert.equal((await f.g.writeApp('state.json', {}, 'a')).etag, 'b'); assert.deepEqual(f.waits, [2000]);
+  const last = busyFixture([busy(429, 2)]);
+  await assert.rejects(last.g.writeApp('state.json', {}, 'a', { keepalive: true })); assert.deepEqual(last.waits, []);
+});

@@ -98,7 +98,7 @@ main{min-height:100vh}
 .searchbox{display:flex;gap:10px;align-items:center;max-width:760px;margin:110px auto 40px;padding:0 20px}
 #player{background:#000;display:flex;flex-direction:column;color:#f3f3f3;color-scheme:dark}
 /* Player header: floats over the video (no band above it), fades out while you watch. The player is always black,
-   so the frosted overlay layer is switched off here (it showed up as a light-grey strip in the daytime theme). */
+   so the frosted overlay layer is switched off here. */
 .ptop{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left));
   color:#fff;background:linear-gradient(to bottom,rgba(0,0,0,.72),rgba(0,0,0,.34) 55%,transparent);
@@ -215,7 +215,6 @@ body{overflow-x:clip}
 /* The rectangular IMDb wordmark must not inherit square icon widths. */
 .rate .ic.imdbmark{width:auto}
 
-
 #ptitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 #pclose{flex:none}
 .psub{flex:none;display:inline-flex;align-items:center;height:44px;border-radius:999px;margin-left:auto;padding:0 4px;color:#fff;background:rgba(255,255,255,.1)}
@@ -265,35 +264,6 @@ body{overflow-x:clip}
   .cast-next{width:34px;height:34px}
 }
 
-/* Themes share all geometry and lens optics. Only paint and text colors differ. */
-
-:root[data-theme="light"]{color-scheme:light;--bg:#e9eae8;--surface:#f3f4f1;--text:#2b2e32;--muted:#555a60;--dim:#60656b;--glass:rgba(255,255,255,.08);--line:rgba(23,27,36,.12)}
-[data-theme="light"] #ambient{visibility:hidden}
-[data-theme="light"] .lg{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 .5px rgba(23,27,36,.12),inset 0 1px 0 rgba(255,255,255,.35),0 10px 34px rgba(23,27,36,.14),0 1px 3px rgba(23,27,36,.12)}
-[data-theme="light"] #nav a{color:#1b2330;text-shadow:0 1px 3px rgba(255,255,255,.85)}
-[data-theme="light"] #nav a:hover{color:#050a12}
-[data-theme="light"] #nav a.on{background:rgba(255,255,255,.2);color:#111b28;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 .5px rgba(23,27,36,.12)}
-[data-theme="light"] .infobox.lg{background:rgba(8,12,20,.18)!important;color:#f3f3f3}
-[data-theme="light"] .infobox.lg dt{color:rgba(255,255,255,.86);text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.5)}
-[data-theme="light"] .infobox.lg dd,[data-theme="light"] .infobox .rate{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.5)}
-[data-theme="light"] :is(.hero,.dleft){color:#f3f3f3}
-[data-theme="light"] .dleft .fileinfo{color:rgba(255,255,255,.8);text-shadow:0 1px 2px rgba(0,0,0,.9)}
-[data-theme="light"] :is(.hero .desc,.dleft .desc){color:rgba(255,255,255,.96);text-shadow:0 1px 3px rgba(0,0,0,.8)}
-[data-theme="light"] .hero-link:focus-visible{outline-color:#fff}
-[data-theme="light"] .cast-next:focus-visible,[data-theme="light"] .cast:focus-visible{outline-color:#1b202b}
-[data-theme="light"] .card .pos{background:var(--surface);box-shadow:0 4px 14px rgba(35,39,36,.12);outline-color:rgba(35,39,36,.09)}
-[data-theme="light"] .card:hover .pos{box-shadow:0 12px 28px rgba(23,27,36,.2)}
-
-[data-theme="light"] .box input::placeholder{color:var(--dim)}
-[data-theme="light"] .box{background:var(--surface);border-color:rgba(23,27,36,.1);box-shadow:0 15px 50px rgba(23,27,36,.12)}
-[data-theme="light"] .box input{background:var(--bg);border-color:rgba(23,27,36,.15);color:var(--text)}
-[data-theme="light"] .box .pill{background:#1b202b;color:#fff;box-shadow:0 6px 20px rgba(23,27,36,.14)}
-[data-theme="light"] .box .pill.ghost{background:rgba(23,27,36,.06);color:var(--text);border-color:rgba(23,27,36,.12)}
-[data-theme="light"] #codeMsg{color:#b72626!important}
-[data-theme="light"] #toast{background:rgba(243,244,241,.96);border-color:rgba(23,27,36,.12)}
-[data-theme="light"] .rate svg.ic{stroke:none}
-/* Playback remains cinema-dark in either theme. */
-
 /* Same-genre recommendations: a finite poster rail with the arrow on its right. */
 .recommend-shell,.browse-shell{--rail-card-width:clamp(128px,11.5vw,200px);--rail-center:.75;position:relative;padding-inline:var(--pad)}
 .recommend-shell .scroller,.browse-shell .scroller{width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-inline:0;scroll-padding-inline:0;scroll-snap-type:x mandatory}
@@ -301,38 +271,21 @@ body{overflow-x:clip}
 .recommend-next[hidden],.browse-next[hidden]{display:none}
 .recommend-next:disabled,.browse-next:disabled{opacity:.3;cursor:default}
 .recommend-next:focus-visible,.recommend-section .scroller:focus-visible,.browse-next:focus-visible,.browse-shell .scroller:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
-[data-theme="light"] .recommend-next:focus-visible,[data-theme="light"] .recommend-section .scroller:focus-visible,[data-theme="light"] .browse-next:focus-visible,[data-theme="light"] .browse-shell .scroller:focus-visible{outline-color:#1b202b}
 
-/* Paint-only daylight artwork: preserve dark-layout size, crop and placement. */
-[data-theme="light"] .slide::after{background:none}
-[data-theme="light"] :is(.hero .slide .bg,.detail .bg){-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 var(--art-solid,72%),rgba(0,0,0,.78) var(--art-mid1,80%),rgba(0,0,0,.28) var(--art-mid2,93%),transparent var(--art-end,100%));mask-image:linear-gradient(to bottom,#000 0,#000 var(--art-solid,72%),rgba(0,0,0,.78) var(--art-mid1,80%),rgba(0,0,0,.28) var(--art-mid2,93%),transparent var(--art-end,100%))}
-[data-theme="light"] .hero .slide .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.75) 0%,rgba(10,10,10,.35) 45%,transparent 70%)}
-[data-theme="light"] .detail .bg::after{background:linear-gradient(90deg,rgba(10,10,10,.8),rgba(10,10,10,.3) 55%,rgba(10,10,10,.1))}
-
-/* Readable text over artwork; transparent lens, geometry and hit targets unchanged. */
-[data-theme="light"] #nav.nav-on-art a{color:rgba(255,255,255,.96);text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.7)}
-[data-theme="light"] #nav.nav-on-art a:hover{color:#fff}
-[data-theme="light"] #nav.nav-on-art a.on{color:#fff;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.12)}
-
-/* Homepage rails share the same forward control and lens in either theme. */
+/* Homepage rails share the same forward control and lens. */
 
 .row.wide .browse-shell{--rail-card-width:clamp(240px,22vw,380px);--rail-center:.28125}
 
 .person img.face{background:transparent;box-shadow:none;outline:0}
 
-/* Missing portraits: a neutral silhouette, never initials. Paint only across themes. */
+/* Missing portraits: a neutral silhouette, never initials. */
 .person .face.face-placeholder{background:#272c34;color:#79828f;overflow:hidden;box-shadow:none;outline:0}
 .person .face-placeholder svg{width:62%;height:62%;flex:none;fill:currentColor}
-[data-theme="light"] .person .face.face-placeholder{background:#dde0da;color:#919a93}
 
 /* Buttons overlay real artwork, not a reserved gutter. Poster links stay separate. */
 .browse-shell .scroller > .card,.recommend-shell .scroller > .card{width:var(--rail-card-width)}
 .browse-shell .card:hover .pos,.recommend-shell .card:hover .pos{transform:none}
 .browse-next svg,.recommend-next svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-
-/* Ease both ends of the daylight hero fade to avoid a straight opacity seam.
-   Keep the image fully opaque through the PLAY button; do not tint the artwork. */
-[data-theme="light"] .hero .slide .bg{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 var(--art-solid,72%),rgba(0,0,0,0.99884) calc(var(--art-solid,72%) * 0.95 + var(--art-end,100%) * 0.05),rgba(0,0,0,0.99144) calc(var(--art-solid,72%) * 0.90 + var(--art-end,100%) * 0.10),rgba(0,0,0,0.97339) calc(var(--art-solid,72%) * 0.85 + var(--art-end,100%) * 0.15),rgba(0,0,0,0.94208) calc(var(--art-solid,72%) * 0.80 + var(--art-end,100%) * 0.20),rgba(0,0,0,0.89648) calc(var(--art-solid,72%) * 0.75 + var(--art-end,100%) * 0.25),rgba(0,0,0,0.83692) calc(var(--art-solid,72%) * 0.70 + var(--art-end,100%) * 0.30),rgba(0,0,0,0.76483) calc(var(--art-solid,72%) * 0.65 + var(--art-end,100%) * 0.35),rgba(0,0,0,0.68256) calc(var(--art-solid,72%) * 0.60 + var(--art-end,100%) * 0.40),rgba(0,0,0,0.59313) calc(var(--art-solid,72%) * 0.55 + var(--art-end,100%) * 0.45),rgba(0,0,0,0.50000) calc(var(--art-solid,72%) * 0.50 + var(--art-end,100%) * 0.50),rgba(0,0,0,0.40687) calc(var(--art-solid,72%) * 0.45 + var(--art-end,100%) * 0.55),rgba(0,0,0,0.31744) calc(var(--art-solid,72%) * 0.40 + var(--art-end,100%) * 0.60),rgba(0,0,0,0.23517) calc(var(--art-solid,72%) * 0.35 + var(--art-end,100%) * 0.65),rgba(0,0,0,0.16308) calc(var(--art-solid,72%) * 0.30 + var(--art-end,100%) * 0.70),rgba(0,0,0,0.10352) calc(var(--art-solid,72%) * 0.25 + var(--art-end,100%) * 0.75),rgba(0,0,0,0.05792) calc(var(--art-solid,72%) * 0.20 + var(--art-end,100%) * 0.80),rgba(0,0,0,0.02661) calc(var(--art-solid,72%) * 0.15 + var(--art-end,100%) * 0.85),rgba(0,0,0,0.00856) calc(var(--art-solid,72%) * 0.10 + var(--art-end,100%) * 0.90),rgba(0,0,0,0.00116) calc(var(--art-solid,72%) * 0.05 + var(--art-end,100%) * 0.95),transparent var(--art-end,100%));mask-image:linear-gradient(to bottom,#000 0,#000 var(--art-solid,72%),rgba(0,0,0,0.99884) calc(var(--art-solid,72%) * 0.95 + var(--art-end,100%) * 0.05),rgba(0,0,0,0.99144) calc(var(--art-solid,72%) * 0.90 + var(--art-end,100%) * 0.10),rgba(0,0,0,0.97339) calc(var(--art-solid,72%) * 0.85 + var(--art-end,100%) * 0.15),rgba(0,0,0,0.94208) calc(var(--art-solid,72%) * 0.80 + var(--art-end,100%) * 0.20),rgba(0,0,0,0.89648) calc(var(--art-solid,72%) * 0.75 + var(--art-end,100%) * 0.25),rgba(0,0,0,0.83692) calc(var(--art-solid,72%) * 0.70 + var(--art-end,100%) * 0.30),rgba(0,0,0,0.76483) calc(var(--art-solid,72%) * 0.65 + var(--art-end,100%) * 0.35),rgba(0,0,0,0.68256) calc(var(--art-solid,72%) * 0.60 + var(--art-end,100%) * 0.40),rgba(0,0,0,0.59313) calc(var(--art-solid,72%) * 0.55 + var(--art-end,100%) * 0.45),rgba(0,0,0,0.50000) calc(var(--art-solid,72%) * 0.50 + var(--art-end,100%) * 0.50),rgba(0,0,0,0.40687) calc(var(--art-solid,72%) * 0.45 + var(--art-end,100%) * 0.55),rgba(0,0,0,0.31744) calc(var(--art-solid,72%) * 0.40 + var(--art-end,100%) * 0.60),rgba(0,0,0,0.23517) calc(var(--art-solid,72%) * 0.35 + var(--art-end,100%) * 0.65),rgba(0,0,0,0.16308) calc(var(--art-solid,72%) * 0.30 + var(--art-end,100%) * 0.70),rgba(0,0,0,0.10352) calc(var(--art-solid,72%) * 0.25 + var(--art-end,100%) * 0.75),rgba(0,0,0,0.05792) calc(var(--art-solid,72%) * 0.20 + var(--art-end,100%) * 0.80),rgba(0,0,0,0.02661) calc(var(--art-solid,72%) * 0.15 + var(--art-end,100%) * 0.85),rgba(0,0,0,0.00856) calc(var(--art-solid,72%) * 0.10 + var(--art-end,100%) * 0.90),rgba(0,0,0,0.00116) calc(var(--art-solid,72%) * 0.05 + var(--art-end,100%) * 0.95),transparent var(--art-end,100%))}
 
 /* Detail secondary actions share the clear lens, not the legacy frosted ghost pill. */
 .glass-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 34px;border-radius:999px;color:#fff;font-size:15px;font-weight:500;letter-spacing:0;white-space:nowrap;text-decoration:none;flex-shrink:0;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -353,7 +306,6 @@ body{overflow-x:clip}
 .recommend-prev:disabled,.browse-prev:disabled,.cast-prev:disabled{opacity:0;pointer-events:none}
 .recommend-prev svg,.browse-prev svg,.cast-prev svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 .recommend-prev:focus-visible,.browse-prev:focus-visible,.cast-prev:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
-[data-theme="light"] :is(.recommend-prev,.browse-prev,.cast-prev):focus-visible{outline-color:#1b202b}
 
 /* Touch: native swipe with whole-card snapping, no arrow buttons anywhere. */
 .touch-rails :is(.browse-next,.browse-prev,.recommend-next,.recommend-prev,.cast-next,.cast-prev){display:none!important}
@@ -368,16 +320,10 @@ body{overflow-x:clip}
 .searchbox .icon.lg svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .searchbox .icon.lg:hover{transform:scale(1.05)}
 .searchbox .icon.lg:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4px}
-[data-theme="light"] .searchbox .searchfield input{background:transparent;color:var(--text);border:0;text-shadow:none}
-[data-theme="light"] .searchbox .icon.lg{color:var(--text)}
-[data-theme="light"] .searchbox .icon.lg svg{filter:none}
-[data-theme="light"] .searchbox .icon.lg:focus-visible{outline-color:#1b202b}
 /* The overlay itself must not be a backdrop root, or the glass inside it cannot refract.
    The blur and tint live on a fixed layer behind the content instead. */
 
 .overlay::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:rgba(6,6,8,.85);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-[data-theme="light"] .overlay{background:none}
-[data-theme="light"] .overlay::before{background:rgba(233,234,232,.94)}
 
 /* Search: the overlay never scrolls; results scroll in their own layer underneath the fixed glass bar.
    (An SVG backdrop lens cannot see content that sits inside the same scroll container.) */
@@ -401,26 +347,18 @@ body{overflow-x:clip}
 .pspinner{position:relative;width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:pspin .9s linear infinite}
 @keyframes pspin{to{transform:rotate(360deg)}}
 
-/* Round Liquid Glass close button (the shared .lg lens). The player is always dark, so it keeps the dark-theme glass
-   in both themes: the selector below out-ranks the daytime .lg paint. */
+/* Round Liquid Glass close button (the shared .lg lens), with the clear dark glass of the player. */
 .pclose{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;padding:0;color:#fff;touch-action:manipulation}
 .pclose svg{width:20px;height:20px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .pclose:hover{transform:scale(1.08)}
 .pclose:focus-visible{outline:2px solid rgba(255,255,255,.9);outline-offset:3px}
 #player .pclose.lg,#trailer .pclose.lg{background:rgba(255,255,255,.1)!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10),inset 0 -12px 24px -14px rgba(0,0,0,.35),0 10px 34px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2)}
 
-/* Movies: galaxy ring (default) or poster grid after filters / sort; controls sit in a bottom liquid-glass dock. */
+/* Movies: poster helix (default) or poster grid after filters; controls sit in a bottom liquid-glass dock. */
 .movies-page{padding-bottom:200px}
 .movies-stage{min-height:min(68vh,720px);display:flex;align-items:center;justify-content:center;margin:0 auto;padding:0 var(--pad)}
-.movies-galaxy{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
 .movies-flow{width:100%}
 .movies-flow .grid{padding-top:8px}
-.galaxy-viewport{width:min(1100px,100%);height:min(62vh,560px);min-height:400px;perspective:1100px;perspective-origin:50% 50%;display:flex;align-items:center;justify-content:center;overflow:visible;cursor:default;touch-action:none;position:relative}   /* touch-action:none lets a finger spin the ring on phones */
-.galaxy-ring{position:relative;width:0;height:0;transform-style:preserve-3d;will-change:transform}
-.g-card{position:absolute;width:104px;height:156px;left:-52px;top:-78px;opacity:0;border-radius:10px;transform-style:preserve-3d;backface-visibility:visible;background:rgba(12,12,16,.55);border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);overflow:hidden;will-change:transform,opacity;cursor:pointer}
-.g-card-poster{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none}
-.g-card-fallback{display:flex;align-items:center;justify-content:center;height:100%;padding:6px;font-size:10px;font-weight:600;text-align:center;color:rgba(255,255,255,.75);line-height:1.2}
-.g-dust{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:999px;background:rgba(255,255,255,.55);box-shadow:0 0 10px rgba(255,255,255,.35);pointer-events:none;transform-style:preserve-3d;will-change:transform,opacity}
 /* Movies: the poster helix (default view). Every film hangs on one string that winds down a 3D helix, newest first. */
 .movies-helix{width:100%}
 html:has(.movies-page--helix){overflow:hidden}
@@ -468,7 +406,6 @@ html:has(.movies-page--helix){overflow:hidden}
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px -8px rgba(0,0,0,.25),0 4px 14px rgba(0,0,0,.22)!important;
   transition:transform .5s cubic-bezier(.3,1.35,.5,1),width .5s cubic-bezier(.3,1.35,.5,1),height .5s cubic-bezier(.3,1.35,.5,1),opacity .2s}
 .movie-ind.show{opacity:1}
-[data-theme="light"] .movie-ind.lg{background:rgba(255,255,255,.35)!important;box-shadow:inset 0 0 0 .5px rgba(23,27,36,.14),inset 0 1px 1px rgba(255,255,255,.8),inset 0 -8px 14px -8px rgba(23,27,36,.12),0 4px 14px rgba(23,27,36,.16)!important}
 .movie-chip:focus-visible,.movie-menu-opt:focus-visible,.movie-dock-page:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
 /* The sheet is the glass; the scrolling lives in an inner box so the rim and lens stay put while the list scrolls. */
 .movie-menu{width:100%;border-radius:28px;color:#fff}
@@ -484,29 +421,11 @@ html:has(.movies-page--helix){overflow:hidden}
 .movie-dock-page{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .movie-dock-page:disabled{opacity:.35;cursor:default}
 .movie-dock-page-label{font-size:13px;color:var(--muted);min-width:7em;text-align:center}
-[data-theme="light"] .movie-bar,[data-theme="light"] .movie-menu{color:var(--text)}
-[data-theme="light"] .movie-menu-opt,[data-theme="light"] .movie-dock-page{background:rgba(23,27,36,.06);border-color:rgba(23,27,36,.16);color:var(--text)}
-[data-theme="light"] .movie-menu-opt.on{background:#1b202b;color:#fff}
-[data-theme="light"] .movie-chip-reset{color:#d4442f}
-[data-theme="light"] .movie-menu-scroll{background:rgba(247,247,249,.62)}
-/* While a list is open the ring behind it recedes, so the options stay easy to read. */
+/* While a list is open the helix behind it recedes, so the options stay easy to read. */
 .movies-stage{transition:opacity .3s ease}
 .movies-page.menu-open .movies-stage{opacity:.2}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* Legacy toolbar (shows elsewhere if reused) */
 /* Search page (touch screens): a plain field, no glass, no overlay. 16px+ text so iPhone does not zoom in. */
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 var(--pad) 28px}
-.toolbar .sel{position:relative;display:inline-flex;align-items:center}
-.toolbar .sel span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.toolbar .sel::after{content:"";position:absolute;right:15px;top:50%;width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-70%) rotate(45deg);pointer-events:none;opacity:.7}
-.toolbar select{appearance:none;-webkit-appearance:none;padding:8px 36px 8px 18px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);font:inherit;font-size:14px;color:rgba(255,255,255,.8);cursor:pointer;max-width:100%}
-.toolbar select:focus-visible,.toolbar .chip-toggle:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
-.toolbar .chip-toggle{padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);font-size:14px;color:rgba(255,255,255,.8)}
-.toolbar .chip-toggle.on{background:#fff;color:#111}
-[data-theme="light"] .toolbar select,[data-theme="light"] .toolbar .chip-toggle{background:var(--surface);border-color:rgba(23,27,36,.12);color:var(--muted)}
-[data-theme="light"] .toolbar .chip-toggle.on{background:#1b202b;color:#fff}
-[data-theme="light"] .toolbar select:focus-visible,[data-theme="light"] .toolbar .chip-toggle:focus-visible{outline-color:#1b202b}
-@media (max-width:600px){.toolbar .sel{flex:1 1 calc(50% - 5px);min-width:0}.toolbar select{width:100%}.toolbar .sel:first-child{flex-basis:100%}}
 
 /* Film colours (Home and film pages), modelled on watched.cx: the page colour IS the backdrop image, blurred
    124px with natural saturation and a 30% darkening, so the sharp image above fades into the same colours with no line.
@@ -579,7 +498,6 @@ a.person:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4p
    with a large filter layer under a backdrop-filter overlay). Badges and cards never use backdrop-filter. */
 .search-open :is(#ambient,#view,#nav){visibility:hidden!important}
 .search-open #search::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:transparent!important}
-[data-theme="light"].search-open #search::before{background:transparent!important}
 
 /* Movies wall: a textured black (soft top light, vignette, fine grain) so the glass bar has something to refract. */
 html.movies-dark{background:#000!important}
@@ -591,7 +509,6 @@ html.movies-dark .movie-ind.lg{background:rgba(255,255,255,.14)!important}
   .movie-dock{width:calc(100vw - 16px);bottom:14px}
   .movie-bar{flex-wrap:nowrap;gap:0;padding:6px;border-radius:26px;justify-content:space-between;width:100%}
   .movie-chip{padding:8px 6px;font-size:11.5px;flex:1 1 auto;min-width:0;text-align:center}
-  .galaxy-viewport{height:min(62vh,520px);min-height:380px}
 }
 .search-typing #nav{opacity:0;pointer-events:none;transition:opacity .2s}
 /* Phone: the sliding drop is a plain glass tint (no lens blur), so the label under it stays sharp. */
@@ -639,12 +556,6 @@ html.movies-dark #ambient{display:none!important}
   #setup .box.auth{padding:36px 22px 24px;border-radius:24px}
   #setup .auth h2{font-size:30px}
 }
-/* Light theme: same geometry, colours only. */
-[data-theme="light"] #setup::after{background:radial-gradient(38vmax 30vmax at 50% 38%,rgba(255,120,80,.16),transparent 70%),radial-gradient(30vmax 26vmax at 62% 58%,rgba(244,63,120,.10),transparent 70%)}
-[data-theme="light"] #setup .box.auth{background:rgba(243,244,241,.78);border-color:rgba(23,27,36,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 30px 70px rgba(23,27,36,.14)}
-[data-theme="light"] .ms-btn{background:#1b202b;color:#fff;border-color:transparent;box-shadow:0 10px 24px rgba(23,27,36,.18)}
-[data-theme="light"] .ms-btn:hover{box-shadow:0 14px 30px rgba(23,27,36,.24)}
-[data-theme="light"] #setup .auth #codeMsg{color:#b72626}
 
 /* ---------- Signed-out sign-in screen: artwork; the card covers the small figure on the bridge ---------- */
 #setup:not(.signed-in){--muted:rgba(255,255,255,.78);--dim:rgba(255,255,255,.62);color:#fff;

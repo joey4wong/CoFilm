@@ -1,7 +1,7 @@
 // No install/build dependency: validate the same native modules shipped to Pages.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-const sources = ['app.js', 'theme.js', ...['lib','scripts'].flatMap(dir => fs.readdirSync(dir).filter(f => /\.m?js$/.test(f)).map(f => dir+'/'+f))];
+const sources = ['app.js', ...['lib','scripts'].flatMap(dir => fs.readdirSync(dir).filter(f => /\.m?js$/.test(f)).map(f => dir+'/'+f))];
 function run(args) { const r=spawnSync(process.execPath,args,{stdio:'inherit'}); if(r.status!==0)process.exit(r.status||1); }
 for (const file of sources) run(['--check', file]);
 const html=fs.readFileSync('index.html','utf8');

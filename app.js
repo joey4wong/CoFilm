@@ -1,23 +1,17 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=157';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=157';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=157';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=157';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=157';
+import { $, esc, LS, toast } from './lib/base.mjs?v=158';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=158';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=158';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=158';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=158';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=158';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=158';
+import { applyGlass } from './lib/glass.mjs?v=158';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=158';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=158';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
 let signedIn = false;
-const META = 'https://v3-cinemeta.strem.io';
-const LS = {
-  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) {
-    const s = JSON.stringify(v);
-    try { localStorage.setItem(k, s); } catch { try { pruneStorage(); localStorage.setItem(k, s); } catch {} }
-  },
-  del(k) { localStorage.removeItem(k); },
-};
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const state = { items: [], byKey: new Map(), byFile: new Map(), listedAt: 0 };
 const itemOf = k => state.byKey.get(k);
@@ -44,6 +38,7 @@ function pruneStorage() {
     if (drop) localStorage.removeItem(k);
   }
 }
+LS.prune = pruneStorage;
 
 // Building thumbnails makes OneDrive answer ~30% slower (measured median 1.07 s vs 0.73 s), so the listing has none.
 // A still is only needed where TMDB has no poster; those few are asked for one by one afterwards.
@@ -63,119 +58,6 @@ async function fetchStills(files) {
   saveFiles(files); scheduleRender();
 }
 
-// ---------- metadata (Cinemeta, no API key) ----------
-const TMDB_API = 'https://api.themoviedb.org/3';
-// Metadata requests must never turn a flaky network or a rate limit (HTTP 429) into "no such film".
-async function fetchJson(url, tries = 4) {
-  let last;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(url);
-      if (r.ok) return await r.json();
-      last = new Error('HTTP ' + r.status);
-      if (r.status !== 429 && r.status < 500) break;          // 4xx other than 429: retrying will not help
-      const wait = Number(r.headers.get('retry-after')) * 1000;
-      await new Promise(res => setTimeout(res, Math.min(5000, wait || 600 * 2 ** i)));
-    } catch (e) { last = e; await new Promise(res => setTimeout(res, 500 * 2 ** i)); }
-  }
-  throw last;
-}
-const tmdbKey = () => LS.get('tmdb:key');
-const tmdb = (path, key = tmdbKey()) => fetchJson(`${TMDB_API}${path}${path.includes('?') ? '&' : '?'}api_key=${key}`);
-// TMDB search: returns full TMDB details (with external_ids) of the best match, or null
-async function tmdbLookup(p, key, tmdbId) {
-  if (!tmdbId) {
-    const tries = [p.title]; if (/^the /i.test(p.title)) tries.push(p.title.slice(4));
-    for (const t of tries) {
-      for (const yp of p.year ? [`&year=${p.year}`, ''] : ['']) {
-        const j = await tmdb(`/search/movie?query=${encodeURIComponent(t)}${yp}`, key);
-        let best = null, bs = 0;
-        for (const x of j.results || []) {
-          const y = parseInt((x.release_date || '0').slice(0, 4), 10);
-          const dy = p.year && y ? Math.abs(y - p.year) : 0;
-          if (p.year && y && dy > 1) continue;
-          const s = Math.max(titleScore(x.title, t), titleScore(x.original_title, t)) - dy * 0.3 + Math.min(x.popularity || 0, 50) / 100 + (x.poster_path ? 0.2 : 0);
-          if (s > bs) { bs = s; best = x; }
-        }
-        if (best && bs >= 1) { tmdbId = best.id; break; }
-      }
-      if (tmdbId) break;
-    }
-  }
-  if (!tmdbId) return null;
-  return tmdb(`/movie/${tmdbId}?append_to_response=external_ids`, key);
-}
-const metaKey = p => 'meta4:' + p.kind + ':' + keyOf(p);
-// Older cache generations may hold wrong matches or dead poster URLs; drop them once.
-try { Object.keys(localStorage).filter(k => /^meta[0-9]?:/.test(k) && !k.startsWith('meta4:')).forEach(k => localStorage.removeItem(k)); } catch {}
-function cachedMetadata(p) {
-  const entry = LS.get(metaKey(p));
-  return { entry, fresh: isFreshMeta(entry) };
-}
-async function findMeta(p) {
-  const vk = metaKey(p), { entry: cached, fresh } = cachedMetadata(p);
-  if (fresh) return cached.ok ? cached.m : null;
-  let m = null;
-  try {
-    const manual = fixOf(p.kind + ':' + keyOf(p));
-    let id = manual, td = null;
-    const key = tmdbKey();
-    // 1) TMDB first (more accurate matching), unless a manual IMDb fix exists
-    if (key) {
-      try {
-        if (manual) {
-          const hit = (await tmdb(`/find/${manual}?external_source=imdb_id`, key)).movie_results?.[0];
-          if (hit) td = await tmdbLookup(p, key, hit.id);
-        } else td = await tmdbLookup(p, key);
-        if (td && !id) id = td.external_ids?.imdb_id || td.imdb_id || null;
-      } catch (e) { console.warn('tmdb search', p.title, e); }
-    }
-    // 2) Cinemeta search as fallback when TMDB has nothing
-    if (!id && !td) {
-      const tries = [p.title];
-      if (/^the /i.test(p.title)) tries.push(p.title.slice(4));
-      for (const t of tries) {
-        const j = await fetchJson(`${META}/catalog/${p.kind}/top/search=${encodeURIComponent(t)}.json`);
-        const list = j.metas || [];
-        const yr = x => parseInt(x.releaseInfo || x.year || '0', 10);
-        let hit = null, best = 0;
-        for (const x of list) {
-          const dy = p.year ? Math.abs(yr(x) - p.year) : 0;
-          if (dy > 1) continue;
-          const s = titleScore(x.name, t) - dy * 0.3;
-          if (s > best) { best = s; hit = x; }
-        }
-        if (hit && best < 1) hit = null;
-        if (!hit && p.year) hit = list.slice(0, 3).find(x => yr(x) === p.year) || null;
-        if (!hit && !p.year) hit = list[0] || null;
-        if (hit) { id = hit.imdb_id || hit.id; break; }
-      }
-    }
-    // 3) details: Cinemeta (IMDb rating, logo) merged with TMDB (synopsis, poster, backdrop)
-    let d = null;
-    if (id) { try { d = (await fetchJson(`${META}/meta/${p.kind}/${id}.json`)).meta; } catch {} }
-    if (d || td) {
-      const T = td || {}, I = 'https://image.tmdb.org/t/p/';
-      const tGenres = (T.genres || []).map(g => g.name.replace('Science Fiction', 'Sci-Fi')).filter(Boolean);
-      m = {
-        id: id || ('tmdb' + T.id), tmdbId: T.id || d?.moviedb_id,
-        name: T.title || d?.name, year: (T.release_date || '').slice(0, 4) || d?.releaseInfo || d?.year,
-        desc: T.overview || d?.description,
-        rating: d?.imdbRating || (T.vote_average ? T.vote_average.toFixed(1) : ''),
-        imdbRating: d?.imdbRating || null, ratingSource: d?.imdbRating ? 'IMDb' : 'TMDB',
-        genres: tGenres.length ? tGenres : (d?.genres || d?.genre || []),
-        cast: d?.cast || [], director: d?.director || [], runtime: T.runtime ? T.runtime + ' min' : d?.runtime,
-        poster: T.poster_path ? I + 'w500' + T.poster_path : (id ? `https://images.metahub.space/poster/medium/${id}/img` : ''),
-        background: T.backdrop_path ? I + 'w1280' + T.backdrop_path : (T.poster_path ? I + 'w1280' + T.poster_path : d?.background),
-        country: (T.production_countries || []).map(c => c.name).join(', ') || d?.country,
-        logo: d?.logo || (id ? `https://images.metahub.space/logo/medium/${id}/img` : ''), writer: d?.writer || [], awards: d?.awards,
-      };
-    }
-  } catch (e) { console.warn('meta', p.title, e); }
-  if (!m && cached?.ok) { LS.set(vk, { ...cached, t: Date.now() }); return cached.m; }
-  LS.set(vk, { ok: !!m, m, t: Date.now() });
-  return m;
-}
 // A poster that fails to load triggers one fresh metadata lookup per title per visit.
 const healedPosters = new Set();
 window.cofilmPosterFailed = img => {
@@ -275,7 +157,7 @@ async function load(force) {
     else if (added > 0) toast(`${added} new title${added > 1 ? 's' : ''} added`, 4000);
   } catch (e) {
     if (e.status === 401) { signOut(); return; }
-    toast(`Loading failed: ${e.message}. Tap refresh to retry.`, 8000);
+    toast(`Loading failed: ${e.message.replace(/\.$/, '')}. Reload the page to retry.`, 8000);
   } finally {
     loading = false; hideBoot();
     if (!listingSettled) { listingSettled = true; if (!state.items.length) scheduleRender(); }
@@ -284,9 +166,6 @@ async function load(force) {
 // re-check OneDrive every 5 minutes while the page is open, and when you come back to the tab
 setInterval(() => { if (!document.hidden && $('#player').hidden) { load(); syncNow(); } }, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (Number(sessionStorage.getItem('cofilm:listedAt')) || 0) > 2 * 60e3 && $('#player').hidden) load(); });
-async function freshFile(f) {
-  return { ...f, url: await graph.download(f.id) };
-}
 
 // ---------- watch state: kept on this device, shared through CoFilm's OneDrive app folder ----------
 // Local keys: pos:<file>, subd:<file>, seen:<film>, fix:<film>. Each value has `at`; { x: 1 } means removed.
@@ -324,7 +203,6 @@ const posOf = id => { const p = LS.get('pos:' + id); return p && !p.x ? p : null
 const seenOf = it => LS.get('seen:' + it.key);
 const isSeen = it => !!seenOf(it)?.on;
 function setSeen(it, on) { LS.set('seen:' + it.key, { on, at: Date.now() }); syncSoon(); }
-function fixOf(key) { const v = LS.get('fix:' + key); return typeof v === 'string' ? v : v && !v.x ? v.id : null; }
 // Unfinished and not dismissed. A film marked as watched returns only when it is played again.
 function continuing(it) {
   const p = progressOf(it), s = seenOf(it);
@@ -374,456 +252,6 @@ async function publishLibrary() {
   } finally { publishing = false; }
 }
 
-// ---------- subtitles ----------
-function assToSrt(txt) {
-  const lines = txt.split(/\r?\n/); let fmt = null, n = 0; const out = [];
-  const t = s => { const m = s.trim().match(/(\d+):(\d+):(\d+)[.:](\d+)/); if (!m) return '00:00:00,000'; return `${m[1].padStart(2, '0')}:${m[2]}:${m[3]},${(m[4] + '00').slice(0, 3)}`; };
-  for (const l of lines) {
-    if (/^Format:/i.test(l) && !fmt) { const f = l.slice(7).split(',').map(x => x.trim().toLowerCase()); if (f.includes('text')) fmt = f; continue; }
-    if (!/^Dialogue:/i.test(l) || !fmt) continue;
-    const parts = l.slice(9).split(','); const text = parts.slice(fmt.length - 1).join(',');
-    const start = parts[fmt.indexOf('start')], end = parts[fmt.indexOf('end')];
-    const clean = text.replace(/\{[^}]*\}/g, '').replace(/\\N/gi, '\n').replace(/\\h/g, ' ').trim();
-    if (clean) out.push(`${++n}\n${t(start)} --> ${t(end)}\n${clean}\n`);
-  }
-  return out.join('\n');
-}
-async function subBlob(s) {
-  const buf = await (await fetch(await graph.download(s.id))).arrayBuffer();
-  let txt = new TextDecoder('utf-8').decode(buf);
-  if (txt.includes('\uFFFD')) {                       // not UTF-8: try UTF-16 (BOM) or Chinese GBK/GB18030
-    const b = new Uint8Array(buf);
-    try { txt = new TextDecoder(b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'gb18030').decode(buf); } catch {}
-  }
-  txt = txt.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');   // strip BOM, Windows line endings break the parser
-  if (/\.(ass|ssa)$/i.test(s.name)) txt = assToSrt(txt);
-  if (!/\.vtt$/i.test(s.name)) txt = txt.replace(/(\d\d:\d\d:\d\d)\.(\d{3})/g, '$1,$2').replace(/\n{3,}/g, '\n\n').trim() + '\n';
-  const cjk = /[\u4e00-\u9fff]/.test(txt), latin = /[A-Za-z]{3,}.*\n/.test(txt.replace(/^\d+\n[\d:,.\- >]+\n/gm, ''));
-  const lang = cjk && latin ? { code: 'zh', label: 'Chinese & English' } : cjk ? { code: 'zh', label: 'Chinese' } : { code: 'en', label: 'English' };
-  if (/\.vtt$/i.test(s.name)) return { url: URL.createObjectURL(new Blob([txt], { type: 'text/vtt' })), fmt: 'vtt', lang };
-  return { url: URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), fmt: 'srt', lang };
-}
-
-
-// ---------- OneDrive read-ahead source ----------
-// The player's demuxer issues many small range reads. Each OneDrive request costs ~200-300 ms of latency,
-// so we fetch big aligned blocks (in parallel), keep them in an LRU cache and prefetch ahead of playback.
-class ODSource {
-  constructor(file, refresh, { resumeAt = 0 } = {}) {
-    this.f = file; this.url = file.url; this.size = file.size; this.refresh = refresh;
-    // Resuming: the engine first reads the head of the file to identify the streams, then jumps to the saved
-    // spot. Read-ahead from that head is wasted (measured ~34 MB on a 4K film), so hold it until playback
-    // reaches the middle of the file or starts.
-    this.holdAhead = resumeAt > 0;
-    this.BS = 4 * 1024 * 1024; this.MAX = 56; this.AHEAD = 8; this.PAR = 4;
-    this.cache = new Map(); this.inflight = 0; this.queue = []; this.last = -1;
-  }
-  async getSize() { return this.size; }
-  getKey() { return 'od:' + this.f.id; }
-  seek(o) { return o; } getPosition() { return 0; } close() { this.cache.clear(); this.closed = true; }
-  async readSmall(offset, length, retry = 0, signal) {   // direct small range request (for scattered reads, bypasses the block cache)
-    try {
-      const r = await fetch(this.url, { signal, headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
-      if (r.status === 401 || r.status === 403 || r.status === 404) throw Object.assign(new Error('expired'), { expired: true });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return await r.arrayBuffer();
-    } catch (e) {
-      if (retry >= 3 || this.closed || signal?.aborted) throw e;
-      if (e.expired && this.refresh) { const u = await this.refresh(); if (u) this.url = u; } else await new Promise(r => setTimeout(r, 400 * (retry + 1)));
-      return this.readSmall(offset, length, retry + 1, signal);
-    }
-  }
-  _slot(fn) {
-    return new Promise((res, rej) => {
-      const run = () => { this.inflight++; fn().then(res, rej).finally(() => { this.inflight--; const n = this.queue.shift(); if (n) n(); }); };
-      this.inflight < this.PAR ? run() : this.queue.push(run);
-    });
-  }
-  async _fetch(i, retry = 0) {
-    const start = i * this.BS, end = Math.min(this.size, start + this.BS) - 1;
-    try {
-      const r = await fetch(this.url, { headers: { Range: `bytes=${start}-${end}` } });
-      if (r.status === 401 || r.status === 403 || r.status === 404) throw Object.assign(new Error('expired'), { expired: true });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return await r.arrayBuffer();
-    } catch (e) {
-      if (retry >= 3 || this.closed) throw e;
-      if (e.expired && this.refresh) { const u = await this.refresh(); if (u) this.url = u; }
-      else await new Promise(r => setTimeout(r, 400 * (retry + 1)));
-      return this._fetch(i, retry + 1);
-    }
-  }
-  _block(i, prio) {
-    let p = this.cache.get(i);
-    if (p) { this.cache.delete(i); this.cache.set(i, p); return p; }
-    p = prio ? this._fetch(i) : this._slot(() => this._fetch(i));
-    p.catch(() => this.cache.delete(i));
-    this.cache.set(i, p);
-    while (this.cache.size > this.MAX) this.cache.delete(this.cache.keys().next().value);
-    return p;
-  }
-  async read(offset, length) {
-    if (offset >= this.size) return new ArrayBuffer(0);
-    const endB = Math.min(this.size, offset + length);
-    const first = Math.floor(offset / this.BS), last = Math.floor((endB - 1) / this.BS);
-    const edge = 64 * 1024 * 1024;
-    if (this.holdAhead && offset > edge && endB < this.size - edge) this.holdAhead = false;
-    // prefetch ahead when reading forward (playback), not for one-off probes at the end of the file
-    if (!this.holdAhead && this.last >= 0 && first >= this.last && first - this.last <= 2) {
-      const maxB = Math.floor((this.size - 1) / this.BS);
-      for (let i = last + 1; i <= Math.min(maxB, last + this.AHEAD); i++) if (!this.cache.has(i)) this._block(i, false);
-    }
-    this.last = last;
-    return this.readShared(offset, length);
-  }
-  // Same block cache as the engine, without moving its read-ahead position: for side readers such as the
-  // embedded-subtitle index, so the same bytes are never downloaded twice.
-  async readShared(offset, length) {
-    if (offset >= this.size) return new ArrayBuffer(0);
-    const endB = Math.min(this.size, offset + length);
-    const first = Math.floor(offset / this.BS), last = Math.floor((endB - 1) / this.BS);
-    const parts = [];
-    for (let i = first; i <= last; i++) parts.push(this._block(i, true));
-    const bufs = await Promise.all(parts);
-    const out = new Uint8Array(endB - offset);
-    let pos = 0;
-    for (let k = 0; k < bufs.length; k++) {
-      const b = new Uint8Array(bufs[k]), bStart = (first + k) * this.BS;
-      const s = Math.max(offset, bStart) - bStart, e = Math.min(endB, bStart + b.length) - bStart;
-      out.set(b.subarray(s, e), pos); pos += e - s;
-    }
-    return out.buffer;
-  }
-}
-
-
-// ---------- Embedded MP4 subtitles (mov_text) ----------
-// In big MP4s the subtitle samples are interleaved across the whole file, which the player's own reader cannot
-// fetch efficiently over HTTP. We read the MP4 index, then fetch only the subtitle samples near the playback position.
-const LANGS = { eng: 'English', spa: 'Spanish', fra: 'French', fre: 'French', zho: 'Chinese', chi: 'Chinese', deu: 'German', ger: 'German', ita: 'Italian', jpn: 'Japanese', kor: 'Korean', por: 'Portuguese', rus: 'Russian', ara: 'Arabic', hin: 'Hindi', tha: 'Thai', nld: 'Dutch', dut: 'Dutch', swe: 'Swedish', tur: 'Turkish', pol: 'Polish', und: 'Subtitles' };
-async function readMp4Subtitles(src) {
-  const size = src.size, td = new TextDecoder();
-  // Index/header probes should not download a 4 MB video block for 16 bytes.
-  const rd = async (o, l) => new DataView(await src.readSmall(o, l));
-  let off = 0, moov = null;
-  while (off < size) {
-    const b = await rd(off, 16); let sz = b.getUint32(0); const ty = td.decode(new Uint8Array(b.buffer, 4, 4)); if (sz === 1) sz = Number(b.getBigUint64(8)); if (sz === 0) sz = size - off;
-    if (ty === 'moov') { moov = new DataView(await src.readShared(off, Math.min(sz, 64 * 1024 * 1024))); break; }   // shared with the engine
-    if (sz < 8) return [];
-    off += sz;
-  }
-  if (!moov) return [];
-  const u8 = new Uint8Array(moov.buffer), t4 = o => td.decode(u8.subarray(o, o + 4));
-  const kids = (s, e) => { const r = []; let p = s; while (p + 8 <= e) { let sz = moov.getUint32(p); const ty = t4(p + 4); let h = 8; if (sz === 1) { sz = Number(moov.getBigUint64(p + 8)); h = 16; } if (sz < 8) break; r.push({ ty, s: p + h, e: p + sz }); p += sz; } return r; };
-  const find = (n, ty) => kids(n.s, n.e).find(k => k.ty === ty);
-  const tracks = [];
-  for (const tk of kids(8, moov.byteLength).filter(k => k.ty === 'trak')) {
-    try {
-      const mdia = find(tk, 'mdia'), hdlr = find(mdia, 'hdlr'), htype = t4(hdlr.s + 8);
-      if (htype !== 'sbtl' && htype !== 'text' && htype !== 'subt') continue;
-      const mdhd = find(mdia, 'mdhd'), ver = moov.getUint8(mdhd.s);
-      const ts = ver === 1 ? moov.getUint32(mdhd.s + 20) : moov.getUint32(mdhd.s + 12);
-      const lp = moov.getUint16(ver === 1 ? mdhd.s + 32 : mdhd.s + 20);
-      const lang = String.fromCharCode(((lp >> 10) & 31) + 96, ((lp >> 5) & 31) + 96, (lp & 31) + 96);
-      const stbl = find(find(mdia, 'minf'), 'stbl'), stsd = find(stbl, 'stsd');
-      const fmt = t4(stsd.s + 12); if (fmt !== 'tx3g') continue;
-      const stts = find(stbl, 'stts'), stsc = find(stbl, 'stsc'), stsz = find(stbl, 'stsz'), stco = find(stbl, 'stco') || find(stbl, 'co64');
-      const n = moov.getUint32(stsz.s + 8), fixed = moov.getUint32(stsz.s + 4);
-      const sizes = new Array(n); for (let i = 0; i < n; i++) sizes[i] = fixed || moov.getUint32(stsz.s + 12 + i * 4);
-      const nc = moov.getUint32(stco.s + 4), is64 = stco.ty === 'co64';
-      const cho = i => is64 ? Number(moov.getBigUint64(stco.s + 8 + i * 8)) : moov.getUint32(stco.s + 8 + i * 4);
-      const ns = moov.getUint32(stsc.s + 4), sc = []; for (let i = 0; i < ns; i++) sc.push([moov.getUint32(stsc.s + 8 + i * 12), moov.getUint32(stsc.s + 12 + i * 12)]);
-      const offs = new Array(n); let si = 0;
-      for (let c = 0; c < nc && si < n; c++) {
-        let spc = 0; for (let k = 0; k < sc.length; k++) if (sc[k][0] <= c + 1) spc = sc[k][1];
-        let o = cho(c); for (let j = 0; j < spc && si < n; j++, si++) { offs[si] = o; o += sizes[si]; }
-      }
-      const ne = moov.getUint32(stts.s + 4), times = new Array(n), durs = new Array(n); let ti = 0, tt = 0;
-      for (let e = 0; e < ne; e++) { const cnt = moov.getUint32(stts.s + 8 + e * 8), d = moov.getUint32(stts.s + 12 + e * 8); for (let k = 0; k < cnt && ti < n; k++, ti++) { times[ti] = tt / ts; durs[ti] = d / ts; tt += d; } }
-      tracks.push({ lang, n, offs, sizes, times, durs, loaded: new Uint8Array(n) });
-    } catch (e) { console.warn('subtitle track parse', e); }
-  }
-  return tracks;
-}
-function startEmbeddedSubs(el, src, playToken) {
-  let timer = 0, job = null, generation = 0, tracks = [], engine = null, nativeTracks = null;
-  const td = new TextDecoder();
-  const stopJob = () => { generation++; job?.controller.abort(); job = null; };
-  const wake = () => { stopJob(); if (!playToken.dead) pulse(); };
-  playToken.stop = () => {
-    playToken.dead = true; stopJob(); clearInterval(timer);
-    el.removeEventListener('seeking', wake);
-    el.removeEventListener('subtitletrackchange', onChoice);
-  };
-  function onChoice() {
-    const lang = el.getSubtitleLangs?.().find(t => t.active)?.lang || null;
-    if (job && lang !== job.lang) wake(); else pulse();
-  }
-  function register() {
-    if (engine || !el.player || !el.duration) return !!engine;
-    engine = el.player;
-    // The same tx3g streams must not appear both as demuxer tracks and generated cues.
-    // This guarded adapter is for the pinned movi-player version; keep other codecs intact.
-    nativeTracks = engine.getSubtitleTracks.bind(engine);
-    const original = nativeTracks();
-    const active = engine.trackManager?.getActiveSubtitleTrack?.();
-    const managed = original.filter(t => /^(mov_text|tx3g)$/i.test(t.codec) && tracks.some(x => x.lang === t.language));
-    const selectedNative = managed.find(t => t.id === active?.id);
-    const nativeVariant = selectedNative ? managed.filter(t => t.language === selectedNative.language).findIndex(t => t.id === selectedNative.id) : -1;
-    engine.getSubtitleTracks = () => nativeTracks().filter(t => !/^(mov_text|tx3g)$/i.test(t.codec) || !tracks.some(x => x.lang === t.language));
-    for (const t of tracks) el.appendSubtitleCues([], { lang: t.key, label: t.label, pending: false });
-    const external = el.getSubtitleLangs?.().find(t => t.active);
-    let remembered = null;
-    try { remembered = localStorage.getItem('movi:pref:subtitlelang'); } catch {}
-    const preferred = tracks.find(t => t.key === remembered) || tracks.find(t => t.lang === remembered);
-    if (!external && remembered !== 'off') {
-      const chosen = tracks.filter(t => t.lang === selectedNative?.language)[nativeVariant] || preferred || (!playToken.external ? tracks[0] : null);
-      if (chosen) el.selectSubtitleLang(chosen.key);
-    }
-    el.updateSubtitleTrackMenu?.(); el.refreshOpenContextMenu?.();
-    return true;
-  }
-  async function loadWindow(t, from, to, task) {
-    const idx = [];
-    for (let i = 0; i < t.n; i++) if (!t.loaded[i] && t.sizes[i] > 2 && t.times[i] <= to && t.times[i] + t.durs[i] > from) idx.push(i);
-    // Cover the currently visible cue first, not every cue in a four-minute batch.
-    idx.sort((a, b) => Math.abs(t.times[a] - task.position) - Math.abs(t.times[b] - task.position));
-    let k = 0;
-    await Promise.all(Array.from({ length: Math.min(4, idx.length) }, async () => {
-      while (k < idx.length && !playToken.dead && task.generation === generation) {
-        const i = idx[k++];
-        try {
-          const b = new Uint8Array(await src.readSmall(t.offs[i], t.sizes[i], 0, task.controller.signal));
-          if (playToken.dead || task.generation !== generation) return;
-          const len = (b[0] << 8) | b[1];
-          const text = td.decode(b.subarray(2, 2 + len)).replace(/\r/g, '').trim();
-          // Publish every completed cue immediately. Never wait for unrelated requests.
-          if (!text || el.appendSubtitleCues([{ start: t.times[i], end: t.times[i] + Math.max(t.durs[i], 1.2), text }], { lang: t.key, label: t.label, pending: false })) t.loaded[i] = 1;
-        } catch (e) { /* An aborted seek or temporary network error is retried near the new position. */ }
-      }
-    }));
-  }
-  function pulse() {
-    if (playToken.dead || !tracks.length || !register() || job) return;
-    // Wait for RESUME's initial seek instead of fetching subtitles from minute zero.
-    if (playToken.startAt && Math.abs((el.currentTime || 0) - playToken.startAt) > 5 && !playToken.positionReady) return;
-    playToken.positionReady = true;
-    const chosen = el.getSubtitleLangs?.().find(t => t.active)?.lang;
-    const t = tracks.find(t => t.key === chosen);
-    if (!t) return; // Off or an external SRT: don't fetch other languages unnecessarily.
-    const position = el.currentTime || 0;
-    const task = { controller: new AbortController(), generation, lang: t.key, position };
-    job = task;
-    (async () => {
-      await loadWindow(t, Math.max(0, position - 3), position + 12, task);
-      if (!playToken.dead && task.generation === generation) await loadWindow(t, position + 12, position + 60, task);
-    })().catch(e => console.warn('subtitle window', e)).finally(() => { if (job === task) job = null; });
-  }
-  (async () => {
-    try { tracks = await readMp4Subtitles(src); } catch (e) { console.warn('embedded subs', e); return; }
-    if (!tracks.length || playToken.dead) return;
-    // Keep distinct tracks, including alternate/forced versions. Remove only duplicate paths.
-    const counts = {}, numbered = {};
-    for (const t of tracks) counts[t.lang] = (counts[t.lang] || 0) + 1;
-    for (const t of tracks) {
-      const n = numbered[t.lang] = (numbered[t.lang] || 0) + 1;
-      t.key = 'emb-' + t.lang + (n > 1 ? '-' + n : '');
-      t.label = (LANGS[t.lang] || t.lang.toUpperCase()) + (counts[t.lang] > 1 ? ' (' + n + ')' : '');
-    }
-    tracks.sort((a, b) => (a.lang === 'eng' ? 0 : 1) - (b.lang === 'eng' ? 0 : 1));
-    el.addEventListener('seeking', wake);
-    el.addEventListener('subtitletrackchange', onChoice);
-    timer = setInterval(pulse, 1000); pulse();
-  })();
-}
-
-// ---------- player ----------
-// Keep the multi-megabyte player off the browsing path. Download only when PLAY/RESUME is pressed.
-// The CDN copy is the daily source; vendor/movi-player/<same version>/ is a byte-identical copy served by this site,
-// used when the CDN fails or stalls. element.js embeds its WASM, so that one file is the whole engine.
-const MOVI_VERSION = '0.4.1';
-const PLAYER_CDN = `https://cdn.jsdelivr.net/npm/movi-player@${MOVI_VERSION}/dist/element.js`;
-const PLAYER_LOCAL = new URL(`vendor/movi-player/${MOVI_VERSION}/element.js`, import.meta.url).href;
-const PLAYER_CDN_PATIENCE_MS = 12000;
-let playerLib = null;
-async function importPlayer() {
-  const cdn = import(PLAYER_CDN);
-  let timer;
-  const stalled = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('player CDN is slow')), PLAYER_CDN_PATIENCE_MS); });
-  try { return await Promise.race([cdn, stalled]); }
-  catch (e) {
-    console.warn('player CDN unavailable, using the copy hosted with this site', e);
-    return Promise.any([import(PLAYER_LOCAL), cdn]);             // a slow CDN may still win; either copy is identical
-  } finally { clearTimeout(timer); }
-}
-function loadPlayerLib() {
-  return playerLib ||= importPlayer().catch(e => { playerLib = null; throw e; });
-}
-let player = null, saveTimer = 0, current = null, embTok = null;
-// Fetch the ~11 MB engine when a viewer shows intent (opens a film, touches PLAY), never at site startup.
-function warmPlayer() {
-  if (navigator.connection?.saveData) return;
-  loadPlayerLib().catch(() => {});
-}
-function savePosition() {
-  if (!player || !current || !player.duration || player.currentTime <= 5) return;
-  const id = current.f.id;
-  if (player.ended || player.currentTime >= player.duration - 2) { if (posOf(id)) LS.set('pos:' + id, { x: 1, at: Date.now() }); }
-  else LS.set('pos:' + id, { t: player.currentTime, d: player.duration, at: Date.now() });
-  syncSoon(player.paused ? 1500 : 60e3);
-}
-// Subtitle offset in seconds, remembered per file. Positive shows the subtitles later.
-const SUB_STEP = 0.5, SUB_FINE_STEP = 0.1;
-const subDelayOf = id => Number(LS.get('subd:' + id)?.d) || 0;
-const fmtSubDelay = d => (d > 0 ? '+' : d < 0 ? '\u2212' : '') + Math.abs(d).toFixed(1) + 's';
-function setSubDelay(d) {
-  if (!player || !current) return;
-  d = Math.max(-300, Math.min(300, Math.round(d * 10) / 10));
-  player.subtitleDelay = d;
-  LS.set('subd:' + current.f.id, d ? { d, at: Date.now() } : { x: 1, at: Date.now() });
-  syncSoon();
-  $('#psubv').textContent = fmtSubDelay(d);
-  toast('Subtitles ' + fmtSubDelay(d), 900);
-}
-const shiftSubs = delta => setSubDelay((Number(player?.subtitleDelay) || 0) + delta);
-// iPhone Safari can only put a <video> into its own fullscreen player; movi paints to a canvas (that is how it plays
-// MKV/HEVC), so on iPhone it fills the screen with CSS instead and turns a landscape film 90° on its side.
-// Keep the picture upright and letterboxed, like iOS's own player; turning the phone gives a full landscape picture.
-function keepFullscreenUpright(el) {
-  el.updatePseudoFsRotation = function () { this.classList.remove('movi-pseudo-fs-rotate'); };
-}
-// White player chrome: the engine's own CSS variables are set from style.css. The one spot that breaks with a white
-// theme is a settings switch that is on (white knob on a white fill), so its knob turns dark inside the shadow root.
-function monoPlayerTheme(el) {
-  const root = el?.shadowRoot;
-  if (!root || root.querySelector('style[data-cofilm]')) return;
-  const st = document.createElement('style');
-  st.dataset.cofilm = '';
-  st.textContent = '.movi-settings-switch.is-on .movi-settings-knob{background:#111}';
-  root.appendChild(st);
-}
-async function play(fileId, restart) {
-  const hit = fileOf(fileId);
-  if (!hit) return;
-  const it = hit.it;
-  let f = hit.f;
-  const lib = loadPlayerLib();                                   // download the engine while links refresh
-  $('#ptitle').textContent = title(it);
-  $('#psubv').textContent = fmtSubDelay(subDelayOf(f.id));
-  const wrap = $('#pwrap');
-  $('#player').classList.add('loading');                         // header shows only the title until the film plays
-  wrap.innerHTML = `<div class="ploading"${it.meta?.background ? ` style="background-image:url('${esc(it.meta.background)}')"` : ''}><span class="pspinner" aria-label="Loading"></span></div>`;
-  $('#player').hidden = false; document.body.style.overflow = 'hidden'; wakePlayerBar(); requestAnimationFrame(applyGlass);   // build the glass lens now that the button has a size
-  if (!history.state?.player) history.pushState({ player: true }, '', location.href);  // Back closes the player
-  try { f = await freshFile(f); } catch (e) { if (e.status === 401) signOut(); else closePlayer(); toast(e.message, 6000); return; }
-  current = { it, f };
-  // External subtitles download in parallel instead of one after another.
-  const subs = Promise.all(f.subs.map(s => subBlob(s).then(b => ({ s, b }), e => { console.warn('subtitle load failed', s.name, e); return null; })));
-  await lib;
-  await customElements.whenDefined('movi-player');
-  if (current?.f !== f) return;                                  // closed or switched while loading
-  const saved = posOf(f.id);
-  if (it.files.length > 1) LS.set('ver:' + it.key, { id: f.id, at: Date.now() });
-  const startAt = !restart && saved && saved.t > 30 && saved.t < saved.d - 60 ? saved.t : 0;
-  player = document.createElement('movi-player');
-  player.setAttribute('controls', ''); player.setAttribute('crossorigin', 'anonymous');
-  player.setAttribute('fallback', 'native'); player.setAttribute('persist', 'volume speed subtitlelang audiolang');
-  player.setAttribute('thumb', '');
-  player.setAttribute('title', $('#ptitle').textContent);         // lock screen / Now Playing name
-  keepFullscreenUpright(player);
-  if (it.meta?.background) player.setAttribute('poster', it.meta.background);
-  if (startAt) player.setAttribute('startat', startAt.toFixed(2)); // open at the saved spot, not at 0 then seek
-  if (subDelayOf(f.id)) player.setAttribute('subtitledelay', String(subDelayOf(f.id)));
-  for (const x of await subs) {
-    if (!x) continue;
-    const tr = document.createElement('track');
-    tr.kind = 'subtitles'; tr.label = x.b.lang.label; tr.srclang = x.b.lang.code; tr.src = x.b.url;
-    if (x.b.fmt === 'srt') tr.dataset.format = 'srt';
-    if (x.s === f.subs[0]) tr.default = true;
-    player.appendChild(tr);
-  }
-  if (current?.f !== f) return;
-  // Keep the artwork + spinner over the engine until the first frame plays (the canvas is black until then).
-  const veil = wrap.querySelector('.ploading');
-  const lift = () => { $('#player').classList.remove('loading'); veil?.classList.add('done'); setTimeout(() => veil?.remove(), 400); };
-  player.addEventListener('playing', lift, { once: true });
-  player.addEventListener('error', lift, { once: true });
-  setTimeout(lift, 20000);                                       // never leave it covering the player
-  wrap.prepend(player);
-  watchPlayerGlass(player);
-  monoPlayerTheme(player);
-  const odSrc = new ODSource(f, () => graph.download(f.id), { resumeAt: startAt });
-  player.addEventListener('playing', () => { odSrc.holdAhead = false; }, { once: true });
-  player.addEventListener('playing', wakePlayerBar);          // start the hide countdown when playback (re)starts
-  player.addEventListener('pause', wakePlayerBar);            // a paused video always shows the header
-  player.sourceAdapter = odSrc;
-  if (embTok) embTok.stop?.();
-  embTok = { dead: false, external: f.subs.length > 0, startAt };
-  // MP4 text subtitles (mov_text/tx3g) are read from the file's index and fetched near the playback position.
-  if (/\.(mp4|m4v|mov)$/i.test(f.name)) startEmbeddedSubs(player, odSrc, embTok);
-  let seeked = false;
-  // Safety net only: if the engine ignored startat, seek once.
-  const trySeek = () => { if (!seeked && startAt && player.duration > 0) { seeked = true; if (Math.abs(player.currentTime - startAt) > 5) player.currentTime = startAt; } };
-  player.addEventListener('loadedmetadata', trySeek);
-  player.addEventListener('durationchange', trySeek);
-  player.addEventListener('pause', savePosition);
-  player.addEventListener('ended', () => { LS.set('pos:' + f.id, { x: 1, at: Date.now() }); setSeen(it, true); });
-  clearInterval(saveTimer);
-  let creditTicks = 0;                                           // half a minute of credits, so a stray jump does not count
-  saveTimer = setInterval(() => {
-    if (!player || player.paused) return;
-    savePosition();
-    if (player.currentTime >= player.duration * SEEN_AT && ++creditTicks === 6) setSeen(it, true);
-  }, 5000);
-  setTimeout(() => { trySeek(); player?.play?.().catch(() => {}); }, 300);
-}
-// Keyboard skip: same step as the player's own Skip buttons.
-const SKIP_SECONDS = 10;
-function seekBy(seconds) {
-  if (!player || !(player.duration > 0)) return;
-  player.currentTime = Math.min(Math.max(0, player.currentTime + seconds), player.duration);
-  toast((seconds > 0 ? '+' : '\u2212') + Math.abs(seconds) + 's', 700);
-}
-function togglePlay() {
-  if (!player) return;
-  if (player.paused) player.play?.().catch?.(() => {}); else player.pause?.();
-}
-function toggleMute() {
-  if (!player) return;
-  player.muted = !player.muted;
-  toast(player.muted ? 'Muted' : 'Volume ' + Math.round(player.volume * 100) + '%', 700);
-}
-function changeVolume(delta) {
-  if (!player) return;
-  const v = Math.min(1, Math.max(0, Math.round(((Number(player.volume) || 0) + delta) * 100) / 100));
-  player.volume = v;
-  if (v > 0 && player.muted) player.muted = false;      // turning the volume up always unmutes
-  toast('Volume ' + Math.round(v * 100) + '%', 700);
-}
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else Promise.resolve(player?.requestFullscreen?.()).catch(() => {});   // same element the player's own button uses
-}
-// Space pause, F fullscreen, M mute, Up/Down volume, Left/Right skip.
-const PLAYER_KEYS = {
-  ArrowLeft: () => seekBy(-SKIP_SECONDS), ArrowRight: () => seekBy(SKIP_SECONDS),
-  ArrowUp: () => changeVolume(0.1), ArrowDown: () => changeVolume(-0.1),
-  ' ': togglePlay, f: toggleFullscreen, m: toggleMute,
-};
-const isSpaceKey = e => e.key === ' ' || e.code === 'Space';   // by value or by key position, so every keyboard layout works
-const playerKeyTarget = e => !$('#player').hidden && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !(isSpaceKey(e) && e.target.id === 'pclose');
-// The header hides after 3 s without activity while the video plays; any movement, tap or key brings it back.
-let playerIdleTimer = 0;
-function wakePlayerBar() {
-  const box = $('#player');
-  box.classList.remove('idle');
-  clearTimeout(playerIdleTimer);
-  playerIdleTimer = setTimeout(() => {
-    const bar = box.querySelector('.ptop');
-    if (box.hidden || !player || player.paused || bar.matches(':hover') || box.contains(document.activeElement) && document.activeElement === $('#pclose')) return;
-    box.classList.add('idle');
-  }, 3000);
-}
 // ---------- Trailer: plays in a window over the page instead of leaving for YouTube ----------
 let trailerReturnFocus = null;
 function openTrailer(key, name) {
@@ -844,30 +272,14 @@ function closeTrailer() {
   trailerReturnFocus?.focus?.(); trailerReturnFocus = null;
   return true;
 }
-function closePlayer(fromHistory) {
-  if (!fromHistory && history.state?.player) { history.back(); return; }   // popstate finishes the close
-  if (embTok) { embTok.stop?.(); embTok = null; }
-  savePosition();
-  clearInterval(saveTimer);
-  try { player?.pause(); } catch {}
-  $('#pwrap').innerHTML = ''; player = null; current = null;
-  clearTimeout(playerIdleTimer); $('#player').classList.remove('idle', 'loading'); unwatchPlayerGlass();
-  $('#player').hidden = true; document.body.style.overflow = '';
-  render();
-}
-window.addEventListener('popstate', () => { if (!$('#player').hidden) closePlayer(true); });
 // Phones may freeze or kill a backgrounded tab; keep the resume point current.
 document.addEventListener('visibilitychange', () => { if (!signedIn) return; if (document.hidden) { savePosition(); watchSync.flush(); } else syncNow(); });
 window.addEventListener('pagehide', () => { savePosition(); if (signedIn) watchSync.flush(); });
-if (history.state?.player) history.replaceState(null, '', location.href); // reloaded mid-film: no stale entry
 
+
+connectPlayer({ fileOf, posOf, title: it => title(it), download: graph.download, setSeen, seenAt: SEEN_AT, syncSoon, signOut, render });
 
 // ---------- UI helpers ----------
-let toastT = 0;
-function toast(msg, ms = 0) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastT); if (ms) toastT = setTimeout(() => { t.hidden = true; }, ms);
-}
 let rt = 0;
 function scheduleRender() { clearTimeout(rt); rt = setTimeout(render, 400); }
 const title = it => it.meta?.name || it.parsed.title;
@@ -917,7 +329,6 @@ function applyWalls() {
     if (u) el.style.setProperty('--wall', `url("${u}")`); else el.style.removeProperty('--wall');
     el.classList.toggle('has-wall', !!u);
   });
-  const slide = document.querySelector('.slide.on'); if (slide) requestAnimationFrame(() => { layoutLightArtwork(); updateNavContrast(); });
 }
 function tmdbPath(u) {
   return (String(u || '').match(/\/t\/p\/[^/]+(\/.+)$/) || [])[1] || '';
@@ -1047,10 +458,10 @@ const MOVIE_VIEW_DEFAULT = { genre: '', decade: '', country: '', only4k: false, 
 // Every page load starts from the poster helix. A choice made earlier (including an old sort from before the sort control was
 // removed) used to be remembered across reloads and silently kept the page on the poster grid; now it lasts only for this visit.
 LS.del('view:movies');
-let movieGalaxyCtrl = null;
-function stopMovieGalaxy() {
-  movieGalaxyCtrl?.stop();
-  movieGalaxyCtrl = null;
+let helixCtrl = null;
+function stopHelix() {
+  helixCtrl?.stop();
+  helixCtrl = null;
 }
 const movieView = () => ({ ...MOVIE_VIEW_DEFAULT, ...LS.get('view:movies', {}) });
 const countriesOf = it => String(it.meta?.country || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -1121,26 +532,11 @@ function movieDock(view, genres, decades, countries, meta) {
     ${pages}
   </div>`;
 }
-// One liquid-glass drop slides under the bar's controls (iOS 26 style): it rests on the open / pressed control and
-// follows the pointer or keyboard focus; the other controls carry no boxes of their own.
-function placeMovieInd(target) {
-  const dock = document.querySelector('[data-movie-dock]');
-  const ind = dock?.querySelector('[data-movie-ind]'), bar = dock?.querySelector('.movie-bar');
-  if (!ind || !bar) return;
-  const t = target || bar.querySelector('.movie-chip.open');
-  if (!t || !t.offsetWidth) { ind.classList.remove('show'); return; }
-  const first = !ind.classList.contains('show');
-  if (first) ind.style.transition = 'none';
-  const x = bar.offsetLeft + t.offsetLeft - 3, y = bar.offsetTop + t.offsetTop - 3, w = t.offsetWidth + 6, h = t.offsetHeight + 6;
-  ind.style.width = w + 'px'; ind.style.height = h + 'px'; ind.style.transform = `translate(${x}px,${y}px)`;
-  ind.classList.add('show');
-  if (first) { void ind.offsetWidth; ind.style.transition = ''; }
-}
-function startMovieGalaxy(picked) {
-  stopMovieGalaxy();
+function startHelix(picked) {
+  stopHelix();
   const viewport = document.getElementById('movieHelixViewport');
   if (!viewport || !picked.length) return;
-  movieGalaxyCtrl = initMovieHelix(viewport, picked, {
+  helixCtrl = initMovieHelix(viewport, picked, {
     posterUrl: it => posterOf(it) || it.files[0]?.thumb || '',
     describe: it => { const f = movieFacts(it); return { title: f.title, year: f.year, genres: f.genres, countries: f.countries, rating: it.meta?.rating || '' }; },
     onOpen: key => { location.hash = '#/t/' + enc(key); },
@@ -1149,7 +545,7 @@ function startMovieGalaxy(picked) {
 // A choice that turns the helix into the poster grid lets the posters fall away first.
 function leaveHelixThen(patch, focus) {
   const next = { ...movieView(), ...patch };
-  if (movieGalaxyCtrl && moviesFlowActive(next)) { const ctl = movieGalaxyCtrl; ctl.leave(() => { if (movieGalaxyCtrl === ctl) setMovieView(patch, focus); }); }
+  if (helixCtrl && moviesFlowActive(next)) { const ctl = helixCtrl; ctl.leave(() => { if (helixCtrl === ctl) setMovieView(patch, focus); }); }
   else setMovieView(patch, focus);
 }
 function viewMovies() {
@@ -1174,10 +570,10 @@ function viewMovies() {
   // posters arrive while the library loads: a change of poster must rebuild the helix, not keep the old DOM
   let helixSig = 0; for (const ch of helixItems.map(it => posterOf(it) || it.files[0]?.thumb || '').join('|')) helixSig = (helixSig * 31 + ch.charCodeAt(0)) | 0;
   const flowBlock = `<div class="movies-flow"><div class="grid">${slice.items.map(it => card(it, { caption: caption(it) })).join('') || '<p class="empty">No movies match these filters.</p>'}</div></div>`;
-  const galaxyBlock = `<div class="movies-helix" data-helix-keys="${esc(helixKeys)}" data-helix-sig="${helixSig}"><div class="helix-viewport" id="movieHelixViewport"></div></div>`;
+  const helixBlock = `<div class="movies-helix" data-helix-keys="${esc(helixKeys)}" data-helix-sig="${helixSig}"><div class="helix-viewport" id="movieHelixViewport"></div></div>`;
   return `<div class="page movies-page${flow ? ' movies-page--flow' : ' movies-page--helix'}${movieMenuOpen ? ' menu-open' : ''}">
     <h1 class="sr-only">Movies</h1>
-    <div class="movies-stage">${flow ? flowBlock : galaxyBlock}</div>
+    <div class="movies-stage">${flow ? flowBlock : helixBlock}</div>
     ${movieDock(viewResolved, genres, decades, countries, { flow, page: slice.page, pages: slice.pages, total: slice.total })}</div>`;
 }
 // Phone search page behaves like the desktop overlay: the pill nav is gone while it is open, and the X leaves it.
@@ -1399,271 +795,7 @@ function viewDetail(key) {
 }
 
 
-// ---------- Liquid Glass: real refraction via per-element lens displacement map (Chromium) ----------
-const GLASS_ON = document.documentElement.classList.contains('chromium');
-const lensCache = new Map();
-function lensMap(W, H, R, bezel) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d8 = img.data;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const px = x + .5, py = y + .5;
-    const cx = Math.min(Math.max(px, R), W - R), cy = Math.min(Math.max(py, R), H - R);
-    const dx = px - cx, dy = py - cy, dist = Math.hypot(dx, dy);
-    let r = 128, g = 128;
-    if (dist > 0) {
-      const d = R - dist;                       // distance from the rounded edge, inward
-      if (d >= 0 && d < bezel) {
-        const t = 1 - d / bezel;                // 1 at the rim, 0 at the end of the bevel
-        const mag = 1 - Math.sqrt(1 - t * t);   // circular bevel profile: strongest right at the rim
-        r = 128 + (-dx / dist) * mag * 127;
-        g = 128 + (-dy / dist) * mag * 127;
-      }
-    }
-    const i = (y * W + x) * 4; d8[i] = r; d8[i + 1] = g; d8[i + 2] = 128; d8[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c.toDataURL('image/png');
-}
-function glassFilter(W, H, R, bezel, S) {
-  const id = `lg-${W}x${H}-${R}-${bezel}-${S}`;
-  if (lensCache.has(id)) return id;
-  let holder = document.getElementById('lgdefs');
-  if (!holder) { holder = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); holder.id = 'lgdefs'; holder.setAttribute('width', '0'); holder.setAttribute('height', '0'); holder.style.position = 'absolute'; document.body.appendChild(holder); }
-  const map = lensMap(W, H, R, bezel);
-  const ch = (k, sc, res) => `<feDisplacementMap in="SourceGraphic" in2="map" scale="${sc}" xChannelSelector="R" yChannelSelector="G" result="d${res}"/>
-    <feColorMatrix in="d${res}" type="matrix" values="${k}" result="${res}"/>`;
-  holder.insertAdjacentHTML('beforeend', `<filter id="${id}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-    <feImage href="${map}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="map"/>
-    ${ch('1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', S, 'r')}
-    ${ch('0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', S * .93, 'g')}
-    ${ch('0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0', S * .86, 'b')}
-    <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg"/>
-    <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1"/>
-  </filter>`);
-  lensCache.set(id, 1);
-  return id;
-}
-// The lens for one element, sized to it exactly (a lens built for another size bends the wrong way).
-function lensFor(el, strong = false) {
-  const W = Math.round(el.offsetWidth), H = Math.round(el.offsetHeight);
-  if (!W || !H) return null;
-  const R = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, W / 2, H / 2);
-  const bezel = strong ? Math.max(12, Math.min(R, 40)) : Math.max(12, Math.min(R, Math.min(W, H) * .42, 40));
-  return glassFilter(W, H, Math.round(R), Math.round(bezel), Math.round(bezel * (strong ? 4.5 : 3.2)));
-}
-
-// ---------- Player controls: the same Liquid Glass inside movi-player's shadow DOM ----------
-// Control groups get the clear lens like the site's buttons; menus and panels get the lens plus a little more blur,
-// because their text sits over a moving picture. Always the dark glass: the player is black in both themes.
-const PLAYER_GLASS_CHROME = '.movi-play-pause,.movi-volume-container,.movi-time,.movi-controls-right,.movi-center-play-pause,.movi-top-controls .movi-btn';
-const PLAYER_GLASS_PANELS = '.movi-settings-menu,.movi-audio-track-menu,.movi-subtitle-track-menu,.movi-quality-menu,.movi-speed-menu,.movi-context-menu,.movi-osd-container,.movi-resume-dialog,.movi-shortcuts-panel,.movi-cues-panel';
-const PLAYER_GLASS_CSS = `
-:host{--movi-controls-group-bg:rgba(255,255,255,.1);--movi-glass-bg:rgba(16,16,20,.4);--movi-chrome-bg:rgba(16,16,20,.4);--movi-glass-border:transparent;--movi-chrome-border:transparent;--movi-preview-w:92px!important;--movi-preview-h:52px!important}
-.movi-thumbnail-img,.movi-thumbnail-tile,.movi-thumbnail-placeholder{width:var(--movi-preview-w,92px)!important;height:var(--movi-preview-h,52px)!important;max-height:72px!important;object-fit:contain}
-:is(${PLAYER_GLASS_CHROME}){background:rgba(255,255,255,.1)!important;border:0!important;
-  -webkit-backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04);backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04);
-  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10),inset 0 -12px 24px -14px rgba(0,0,0,.35),0 10px 34px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2)!important}
-/* Same rim as the site's .lg glass (and the close button): a specular glint at two corners, not a white outline. */
-:is(${PLAYER_GLASS_CHROME}):not(.movi-center-play-pause){position:relative}
-:is(${PLAYER_GLASS_CHROME})::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
-  background:linear-gradient(140deg,rgba(255,255,255,.7) 0%,rgba(255,255,255,.18) 10%,rgba(255,255,255,0) 24%,rgba(255,255,255,0) 76%,rgba(255,255,255,.14) 90%,rgba(255,255,255,.45) 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-:is(${PLAYER_GLASS_PANELS}){background:rgba(16,16,20,.4)!important;border:0!important;
-  -webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);
-  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.28),0 20px 50px rgba(0,0,0,.45)!important}
-
-/* iPhone fullscreen (CSS fill): the visible screen, upright, so Safari's toolbars never cover the controls. */
-:host(.movi-pseudo-fullscreen){height:100vh!important;height:100dvh!important;width:100vw!important;transform:none!important;top:0!important;left:0!important}
-`;
-const playerGlassValue = new WeakMap();
-let playerGlassMO = null, playerGlassRO = null, playerGlassFrame = 0;
-function glassPlayerControls(activeFilters) {
-  const root = player?.shadowRoot;
-  if (!root) return;
-  if (!root.getElementById('cofilm-glass')) {                    // tint + rim; also the fallback where the lens is unsupported
-    const style = document.createElement('style'); style.id = 'cofilm-glass'; style.textContent = PLAYER_GLASS_CSS; root.appendChild(style);
-  }
-  if (!GLASS_ON) return;
-  for (const [selector, tail] of [[PLAYER_GLASS_CHROME, 'blur(.6px) saturate(1.5) brightness(1.05)'], [PLAYER_GLASS_PANELS, 'blur(10px) saturate(1.6) brightness(.92)']]) {
-    for (const el of root.querySelectorAll(selector)) {
-      playerGlassRO?.observe(el);                                   // a menu opening or a group growing re-fits its lens
-      const id = lensFor(el); if (!id) continue;
-      activeFilters?.add(id);
-      const value = `url(#${id}) ${tail}`;
-      if (playerGlassValue.get(el) === value) continue;
-      el.style.setProperty('backdrop-filter', value, 'important');
-      el.style.setProperty('-webkit-backdrop-filter', value, 'important');
-      playerGlassValue.set(el, value);
-    }
-  }
-  playerGlassMO?.takeRecords();                                    // our own writes are not a reason to run again
-}
-function schedulePlayerGlass() {
-  if (playerGlassFrame) return;
-  playerGlassFrame = requestAnimationFrame(() => { playerGlassFrame = 0; glassPlayerControls(); });
-}
-function watchPlayerGlass(el) {
-  unwatchPlayerGlass();
-  if (!el?.shadowRoot) return;
-  // Only structure and open/close classes, never style: the progress bar rewrites styles on every frame.
-  playerGlassMO = new MutationObserver(schedulePlayerGlass);
-  playerGlassMO.observe(el.shadowRoot, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  if (typeof ResizeObserver !== 'undefined') playerGlassRO = new ResizeObserver(schedulePlayerGlass);
-  schedulePlayerGlass();
-}
-function unwatchPlayerGlass() {
-  playerGlassMO?.disconnect(); playerGlassRO?.disconnect(); playerGlassMO = playerGlassRO = null;
-  cancelAnimationFrame(playerGlassFrame); playerGlassFrame = 0;
-}
-function applyGlass() {
-  placeMovieInd();
-  if (!GLASS_ON) return;
-  const activeFilters = new Set();
-  document.querySelectorAll('.lg').forEach(el => {
-    if (el.matches('[data-movie-ind]')) { applyGlassInd(); return; }
-    const id = lensFor(el, el.id === 'nav' || el.matches('#search .searchfield, .search-page .searchfield')); if (!id) return;
-    activeFilters.add(id);
-    el.style.backdropFilter = `url(#${id}) blur(.6px) saturate(1.5) brightness(1.05)`;
-  });
-  glassPlayerControls(activeFilters);
-  // Bound resize history without removing filters still used by visible glass.
-  for (const id of lensCache.keys()) {
-    if (lensCache.size <= 16) break;
-    if (!activeFilters.has(id)) { lensCache.delete(id); document.getElementById(id)?.remove(); }
-  }
-}
-{
-  const hoverInd = e => {
-    const chip = e.target.closest?.('.movie-bar .movie-chip'); if (!chip) return;
-    placeMovieInd(chip); if (GLASS_ON) requestAnimationFrame(applyGlassInd);
-  };
-  const restInd = () => { placeMovieInd(); if (GLASS_ON) requestAnimationFrame(applyGlassInd); };
-  document.addEventListener('pointerover', hoverInd);
-  document.addEventListener('focusin', hoverInd);
-  document.addEventListener('pointerout', e => { if (e.target.closest?.('.movie-bar') && !e.relatedTarget?.closest?.('.movie-bar')) restInd(); });
-  document.addEventListener('focusout', e => { if (e.target.closest?.('.movie-bar') && !e.relatedTarget?.closest?.('.movie-bar')) restInd(); });
-}
-function applyGlassInd() {   // re-fit only the sliding drop's lens to its new size
-  const ind = document.querySelector('[data-movie-ind]'); if (!ind) return;
-  const W = Math.round(parseFloat(ind.style.width)), H = Math.round(parseFloat(ind.style.height));   // the target size, not the mid-slide one
-  const id = W && H ? glassFilter(W, H, Math.round(H / 2), 9, 12) : null;   // small bend: the label under the drop stays readable
-  if (id) ind.style.backdropFilter = `url(#${id}) blur(.3px) saturate(1.4) brightness(1.06)`;
-}
-window.addEventListener('cofilmthemechange', () => requestAnimationFrame(applyGlass));
 window.matchMedia?.('(max-width:820px) and (max-aspect-ratio:1/1)').addEventListener?.('change', () => ensureWalls());
-
-// ---------- Touch devices swipe rails directly; pointer devices keep the arrow buttons ----------
-// Treat phones as touch even if the browser misreports its pointer type (desktop-site mode, in-app browsers).
-const touchQuery = matchMedia('(hover: none), (pointer: coarse)');
-const isTouchRails = () => touchQuery.matches || innerWidth <= 600;
-const touchRails = { get matches() { return isTouchRails(); } };
-const syncTouchRails = () => {
-  const was = document.documentElement.classList.contains('touch-rails'), now = isTouchRails();
-  document.documentElement.classList.toggle('touch-rails', now);
-  if (was !== now) requestAnimationFrame(() => { fitCastRail(); fitPosterRails(); });
-};
-syncTouchRails();
-touchQuery.addEventListener?.('change', syncTouchRails);
-
-// ---------- Cast rail: whole portraits, whole-page steps ----------
-let castResizeObserver;
-function castStartIndex(list) {
-  if (!list?.children.length) return 0;
-  const span = Number(list.dataset.cardSpan) || list.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(list).gap);
-  return Math.max(0, Math.round(list.scrollLeft / span));
-}
-function updateCastControls() {
-  const section = $('.cast-section'), list = section?.querySelector('.cast');
-  if (!list) return;
-  section.querySelector('.cast-next').disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
-  section.querySelector('.cast-prev').disabled = list.scrollLeft <= 1;
-}
-function fitCastRail() {
-  const shell = $('.cast-shell'), list = shell?.querySelector('.cast');
-  if (!list?.children.length) return;
-  const next = shell.querySelector('.cast-next'), style = getComputedStyle(shell);
-  const total = list.children.length, gap = parseFloat(getComputedStyle(list).gap);
-  const fullWidth = shell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  const preferred = innerWidth <= 820 ? 112 : Math.min(170, Math.max(120, innerWidth * .1));
-  const touch = touchRails.matches;
-  // Arrows overlay the portraits (like the poster rails), so they reserve no width.
-  let available = Math.max(1, Math.floor(fullWidth));
-  let count = Math.max(1, Math.ceil((available + gap) / (preferred + gap)));
-  const overflow = total > count;
-  const showArrow = overflow && !touch;
-  if (!overflow) { available = Math.max(1, Math.floor(fullWidth)); count = total; }
-  const width = Math.max(1, Math.floor(Math.min(preferred, (available - gap * (count - 1)) / count)));
-  const signature = [available, count, width, total, showArrow, touch].join('|');
-  if (list.dataset.fitSignature === signature && list.dataset.restoreIndex === undefined) { updateCastControls(); return; }
-  const index = Number(list.dataset.restoreIndex ?? castStartIndex(list));
-  delete list.dataset.restoreIndex;
-  next.hidden = !showArrow; shell.querySelector('.cast-prev').hidden = !showArrow;
-  list.style.flex = '0 0 ' + available + 'px'; list.style.width = available + 'px';
-  shell.style.setProperty('--cast-card-width', width + 'px');
-  list.dataset.pageSize = String(count); list.dataset.cardSpan = String(width + gap); list.dataset.fitSignature = signature;
-  list.scrollTo({ left: Math.min(index, Math.max(0, total - count)) * (width + gap), behavior: 'instant' });
-  updateCastControls();
-}
-function setupCastControls() {
-  castResizeObserver?.disconnect();
-  const list = $('.cast-section .cast');
-  list?.addEventListener('scroll', updateCastControls, { passive: true });
-  fitCastRail();
-  if (list && typeof ResizeObserver !== 'undefined') {
-    castResizeObserver = new ResizeObserver(() => requestAnimationFrame(fitCastRail));
-    castResizeObserver.observe(list.closest('.cast-shell'));
-  }
-}
-
-// ---------- Poster rails: full cards, with an independent overlay button ----------
-function posterRailIndex(list) {
-  if (!list?.firstElementChild) return 0;
-  if (list.dataset.railRestoreIndex !== undefined) return Number(list.dataset.railRestoreIndex);
-  if (list.dataset.railTargetIndex !== undefined) return Number(list.dataset.railTargetIndex);
-  const gap = parseFloat(getComputedStyle(list).gap) || 0;
-  const span = Number(list.dataset.railSpan) || list.firstElementChild.getBoundingClientRect().width + gap;
-  return Math.max(0, Math.round(list.scrollLeft / span));
-}
-function fitPosterRail(list) {
-  const shell = list.parentElement, available = list.clientWidth;
-  if (!list.firstElementChild || !available) return;
-  const gap = parseFloat(getComputedStyle(list).gap) || 0;
-  const wide = !!list.closest('.row.wide');
-  const preferred = wide ? Math.min(380, Math.max(240, innerWidth * .22)) : Math.min(200, Math.max(128, innerWidth * .115));
-  const count = Math.max(1, Math.round((available + gap) / (preferred + gap)));
-  const width = (available - gap * (count - 1)) / count;
-  const signature = [available, count, width, list.children.length].join('|');
-  if (list.dataset.railFit === signature && list.dataset.railRestoreIndex === undefined) return;
-  const index = Math.min(Number(list.dataset.railRestoreIndex ?? posterRailIndex(list)), Math.max(0, list.children.length - count));
-  delete list.dataset.railRestoreIndex; delete list.dataset.railTargetIndex;
-  shell.style.setProperty('--rail-card-width', width + 'px');
-  list.dataset.railPageSize = String(count); list.dataset.railSpan = String(width + gap); list.dataset.railFit = signature;
-  list.scrollTo({ left: index * (width + gap), behavior: 'instant' });
-}
-function updateRecommendationControls() {
-  document.querySelectorAll('.recommend-section,.browse-section').forEach(section => {
-    const list = section.querySelector('.scroller'), next = section.querySelector('[data-recommend-next],[data-row-next]'), prev = section.querySelector('[data-recommend-prev],[data-row-prev]');
-    if (list.dataset.railTargetIndex !== undefined && Math.abs(list.scrollLeft - Number(list.dataset.railTargetIndex) * Number(list.dataset.railSpan)) < 1) delete list.dataset.railTargetIndex;
-    next.hidden = prev.hidden = list.scrollWidth <= list.clientWidth + 1;
-    prev.disabled = list.scrollLeft <= 1;
-    next.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
-  });
-}
-function fitPosterRails() {
-  document.querySelectorAll('.recommend-section .scroller,.browse-section .scroller').forEach(fitPosterRail);
-  updateRecommendationControls();
-}
-let posterRailObserver;
-function setupRecommendationControls() {
-  posterRailObserver?.disconnect();
-  const lists = document.querySelectorAll('.recommend-section .scroller,.browse-section .scroller');
-  lists.forEach(list => list.addEventListener('scroll', updateRecommendationControls, { passive: true }));
-  fitPosterRails();
-  if (typeof ResizeObserver !== 'undefined') {
-    posterRailObserver = new ResizeObserver(fitPosterRails);
-    lists.forEach(list => posterRailObserver.observe(list.parentElement));
-  }
-}
 
 // ---------- Artwork guard: fall back to poster, then a still from the file ----------
 const artChecked = new Map();
@@ -1686,65 +818,6 @@ function ensureArtwork() {
     tryAt(start);
   });
 }
-
-function layoutLightArtwork() {
-  // Measure shared layout; never change content size or position for a theme.
-  const light = document.documentElement.dataset.theme === 'light';
-  for (const root of document.querySelectorAll('.hero,.detail')) {
-    root.style.removeProperty('--art-height'); root.style.removeProperty('--art-fade'); root.style.removeProperty('--hcontent-top');
-    const images = root.querySelectorAll('.slide .bg,.detail > .bg');
-    images.forEach(bg => {
-      for (const prop of ['--art-solid','--art-mid1','--art-mid2','--art-end']) bg.style.removeProperty(prop);
-      if (!light) return;
-      const slide = bg.closest('.slide');
-      // Include wrapped secondary actions so glass buttons never straddle the image fade.
-      const cta = slide ? slide.querySelector('[data-play-item]') : root.querySelector('.dleft .hbtns');
-      if (!cta) return;
-      const base = root.getBoundingClientRect().top;
-      const full = bg.offsetHeight;
-      const solid = Math.max(0, Math.min(full - 1, cta.getBoundingClientRect().bottom - base));
-      const fade = Math.max(1, Math.min(full - solid, Math.min(170, Math.max(80, innerWidth * .1))));
-      bg.style.setProperty('--art-solid', solid.toFixed(2) + 'px');
-      bg.style.setProperty('--art-mid1', (solid + fade * .28).toFixed(2) + 'px');
-      bg.style.setProperty('--art-mid2', (solid + fade * .7).toFixed(2) + 'px');
-      bg.style.setProperty('--art-end', (solid + fade).toFixed(2) + 'px');
-    });
-  }
-}
-let artworkFrame = 0, artworkTimers = [];
-function settleLightArtwork() {
-  cancelAnimationFrame(artworkFrame); artworkTimers.forEach(clearTimeout);
-  const update = () => { layoutLightArtwork(); updateNavContrast(); };
-  artworkFrame = requestAnimationFrame(update);
-  artworkTimers = [setTimeout(update, 350), setTimeout(update, 1200)];
-}
-document.fonts?.ready.then(settleLightArtwork);
-window.addEventListener('load', settleLightArtwork);
-window.addEventListener('cofilmthemechange', settleLightArtwork);
-// ---------- Navigation text contrast: image area versus light page ----------
-function updateNavContrast() {
-  const nav = $('#nav'); if (!nav) return;
-  const nr = nav.getBoundingClientRect(), y = nr.top + nr.height / 2;
-  const art = $('.slide.on .bg') || $('.detail > .bg');
-  let onArt = false;
-  if (art && !art.classList.contains('art-missing')) {
-    const r = art.getBoundingClientRect();
-    let bottom = r.bottom;
-    if (document.documentElement.dataset.theme === 'light') {
-      const style = getComputedStyle(art), solid = parseFloat(style.getPropertyValue('--art-solid')), end = parseFloat(style.getPropertyValue('--art-end'));
-      if (Number.isFinite(solid) && Number.isFinite(end)) bottom = r.top + solid + (end - solid) * .7;
-    }
-    onArt = y >= r.top && y < bottom;
-  }
-  nav.classList.toggle('nav-on-art', onArt);
-}
-let navContrastFrame = 0;
-function scheduleNavContrast() {
-  if (navContrastFrame) return;
-  navContrastFrame = requestAnimationFrame(() => { navContrastFrame = 0; updateNavContrast(); });
-}
-window.addEventListener('scroll', scheduleNavContrast, { passive: true });
-window.addEventListener('cofilmthemechange', scheduleNavContrast);
 
 // ---------- router ----------
 function routeInfo() {
@@ -1777,7 +850,7 @@ function render() {
   // Nothing on this page changed (e.g. metadata of a film elsewhere): keep the DOM, the ring, the trailer and the rails.
   if (keepScroll && html === lastHtml) { if (!$('#search').hidden) renderSearch(); return; }
   lastHtml = html;
-  stopMovieGalaxy();
+  stopHelix();
   closeTrailer();                                                  // leaving the page also stops its trailer
   const y = scrollY;
   const castIndex = keepScroll ? castStartIndex($('.cast')) : 0;
@@ -1785,12 +858,10 @@ function render() {
   const railIndex = keepScroll ? new Map([...document.querySelectorAll(railSections)].map(s => [s.dataset.rowKey, posterRailIndex(s.querySelector('.scroller'))])) : null;
   $('#view').innerHTML = html;
   syncSearchNav();
-  // Home and film pages: the page takes the colours of the film on screen, always in the dark cinematic look.
+  // Home, film and person pages take the colours of the film on screen; Movies and Search are textured black.
   const tinted = r.name === 'detail' || r.name === 'home' || r.name === 'person', rootEl = document.documentElement;
   rootEl.classList.toggle('film-tint', tinted);
-  const darkLock = tinted || r.name === 'movies' || r.name === 'search';   // the Movies wall is always the textured black look too
   rootEl.classList.toggle('movies-dark', r.name === 'movies' || r.name === 'search');
-  if (darkLock !== (rootEl.dataset.themeLock === 'dark')) { if (darkLock) rootEl.dataset.themeLock = 'dark'; else delete rootEl.dataset.themeLock; window.cofilmRefreshTheme?.(); }
   if (keepScroll && $('.cast')) $('.cast').dataset.restoreIndex = String(castIndex);
   if (railIndex) document.querySelectorAll(railSections).forEach(s => { s.querySelector('.scroller').dataset.railRestoreIndex = String(railIndex.get(s.dataset.rowKey) || 0); });
   document.querySelectorAll('#nav a').forEach(a => { const active = a.dataset.route === (r.name === 'detail' ? '' : r.name); a.classList.toggle('on', active); if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -1809,13 +880,11 @@ function render() {
     ensureArtwork();
     applyWalls();
     ensureWalls();
-    settleLightArtwork();
-    updateNavContrast();
     if (r.name === 'movies' && !moviesFlowActive(movieView())) {
       const box = document.querySelector('.movies-helix');
       const keys = (box?.dataset.helixKeys || '').split(',').filter(Boolean);
       const picked = keys.map(itemOf).filter(Boolean);
-      startMovieGalaxy(picked);
+      startHelix(picked);
     }
   });
 }
@@ -1844,7 +913,6 @@ function applySlide(idx) {
     const active = +s.dataset.i === idx;
     s.classList.toggle('on', active); s.inert = !active; s.setAttribute('aria-hidden', String(!active));
   });
-  requestAnimationFrame(() => { layoutLightArtwork(); updateNavContrast(); });
   document.querySelectorAll('.dots [data-slide]').forEach(d => {
     const active = +d.dataset.slide === idx;
     d.classList.toggle('on', active); d.setAttribute('aria-current', String(active));
@@ -2028,12 +1096,12 @@ $('#fixAuto').onclick = () => submitFix('');
 $('#fixCancel').onclick = closeFix;
 
 // ---------- resize: one layout pass per frame ----------
-// Lenses and the light-theme fade are costly to rebuild, so they wait until the resizing settles.
+// Lenses are costly to rebuild, so they wait until the resizing settles.
 let resizeFrame = 0, resizeSettle = 0;
 window.addEventListener('resize', () => {
-  clearTimeout(resizeSettle); resizeSettle = setTimeout(() => { applyGlass(); layoutLightArtwork(); }, 150);
+  clearTimeout(resizeSettle); resizeSettle = setTimeout(applyGlass, 150);
   if (resizeFrame) return;
-  resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; syncTouchRails(); fitCastRail(); fitPosterRails(); updateNavContrast(); fitSearchGrid(); });
+  resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; syncTouchRails(); fitCastRail(); fitPosterRails(); fitSearchGrid(); });
 });
 
 // ---------- events ----------
@@ -2119,28 +1187,8 @@ document.addEventListener('click', e => {
   if (t.closest('[data-close-search]')) { closeSearch(); return; }
   if (t.closest('#search .card')) { closeSearch(); return; }
 });
-$('#pclose').onclick = () => closePlayer();
-for (const type of ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'focusin']) $('#player').addEventListener(type, () => wakePlayerBar(), { passive: true });
-// Cmd/Ctrl/Alt combinations belong to the browser (Cmd+F find, Cmd+K, ...). The player's own handler ignores modifiers,
-// so stop it from seeing them; the browser still gets the key because we never cancel it.
 document.addEventListener('keydown', e => {
-  if (!$('#player').hidden && (e.metaKey || e.ctrlKey || e.altKey) && (isSpaceKey(e) || /^(f|m|k|ArrowUp|ArrowDown)$/i.test(e.key))) e.stopPropagation();
-}, true);
-// Z/X shift the subtitles. Caught before the player: it swallows Z/X for its own delay, which is off for this source.
-document.addEventListener('keydown', e => {
-  if (!playerKeyTarget(e) || !/^[zx]$/i.test(e.key)) return;
-  e.stopPropagation(); e.preventDefault();
-  shiftSubs((/z/i.test(e.key) ? -1 : 1) * (e.shiftKey ? SUB_FINE_STEP : SUB_STEP));
-}, true);
-document.addEventListener('keyup', e => { if (isSpaceKey(e) && playerKeyTarget(e)) e.preventDefault(); });
-document.addEventListener('keydown', e => {
-  // Player shortcuts (not while typing in a field, never with Cmd/Ctrl/Alt, so browser shortcuts keep working).
-  // The player has its own shortcuts when it has focus and marks the key as handled; never act twice.
-  if (playerKeyTarget(e) && !e.defaultPrevented) {
-    const key = isSpaceKey(e) ? ' ' : e.key.length === 1 ? e.key.toLowerCase() : e.key, action = PLAYER_KEYS[key];
-    const isArrow = key.startsWith('Arrow');
-    if (action && !(isArrow && e.shiftKey)) { e.preventDefault(); if (isArrow || !e.repeat) action(); return; }
-  }
+  if (playerShortcut(e)) return;
   if (e.key === '/' && $('#search').hidden && $('#player').hidden && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); openSearch(); return; }
   if (e.key !== 'Escape') return;
   if (closeTrailer()) return;

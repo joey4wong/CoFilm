@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, titlesWithPerson, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, pickGalaxyMovies, subtitlesFor } from '../lib/catalog.mjs';
+import { searchTmdb, parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, titlesWithPerson, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, subtitlesFor } from '../lib/catalog.mjs';
 
 test('movie filename keeps its stable progress/cache key', () => {
   const p = parseName('Konigin.der.Nacht.2017.1080p.AMZN.WEB-DL.DDP2.0.H.264.mkv');
@@ -60,11 +60,6 @@ test('moviePageSlice paginates without mutating the list',()=>{
   assert.equal(b.items[0],96);assert.equal(b.page,3);
   assert.equal(list.length,100);
 });
-test('pickGalaxyMovies is stable for a seed',()=>{
-  const pool=[{k:1},{k:2},{k:3},{k:4},{k:5}];
-  assert.deepEqual(pickGalaxyMovies(pool,42,3).map(x=>x.k),pickGalaxyMovies(pool,42,3).map(x=>x.k));
-  assert.notDeepEqual(pickGalaxyMovies(pool,42,3).map(x=>x.k),pickGalaxyMovies(pool,99,3).map(x=>x.k));
-});
 test('life dates read naturally and empty parts are skipped',()=>{
   assert.equal(formatDay('1974-01-12'),'January 12, 1974');assert.equal(formatDay(''),'');assert.equal(formatDay('1974'),'');
   assert.equal(lifeLine({birth:'1974-01-12',place:'Bonn, Germany'}),'Born January 12, 1974 \u00b7 Bonn, Germany');
@@ -79,4 +74,11 @@ test('subtitles need the same file name, or the same full title and year',()=>{
   assert.deepEqual(of('Clue.1985.mkv'),['Clue.1985.en.srt','Clue.1985.zh.srt']);assert.deepEqual(of('Clue.1985.2160p.mkv'),['Clue.1985.en.srt','Clue.1985.zh.srt']);
   assert.deepEqual(subtitlesFor({name:'Alien.mkv'},[{name:'Alien.3.1992.srt'},{name:'Aliens.srt'},{name:'Alien.en.srt'}]).map(s=>s.name),['Alien.en.srt']);
   assert.deepEqual(of('Secretary.2002.1080p.mp4'),[]);assert.deepEqual(of('The.Odyssey.2026.mkv'),[]);
+});
+test('searchTmdb: right year and title win, a leading "The" is optional, a poor match is no match',async()=>{
+  const asked=[],db={'The Ring':[],Ring:[{id:1,title:'Ring',release_date:'1998-01-31',poster_path:'/a'},{id:2,title:'Ring',release_date:'2005-01-01',poster_path:'/b'}],Zzz:[{id:3,title:'Other thing',release_date:'1998-01-01'}]};
+  const ask=async p=>{asked.push(p);return{results:db[new URL('https://x'+p).searchParams.get('query')]||[]}};
+  assert.equal(await searchTmdb({title:'The Ring',year:1998},ask),1);
+  assert.deepEqual(asked.map(p=>p.includes('year=')),[true,false,true]);
+  assert.equal(await searchTmdb({title:'Zzz',year:1998},ask),null);
 });
