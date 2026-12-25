@@ -1,0 +1,40 @@
+name: Update ratings
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Refresh every film now
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: ratings
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ratings.mjs
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          COFILM_JOB_KEY: ${{ secrets.COFILM_JOB_KEY }}
+          RATINGS_ALL: ${{ inputs.all }}
+      - name: Keep the renewed sign-in
+        if: always()
+        run: |
+          git diff --quiet -- job/token.enc.json && exit 0
+          git config user.name "cofilm-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add job/token.enc.json
+          git commit -m "Renew the ratings job sign-in"
+          for attempt in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1

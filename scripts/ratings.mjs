@@ -1,34 +1,66 @@
-// Fetches IMDb / Rotten Tomatoes / Douban scores for the films CoFilm listed in library.json and writes ratings.json next to
-// it, both in CoFilm's OneDrive app folder. Runs outside the browser (scripts/install-ratings-job.mjs schedules it on the
-// Mac), because RT and Douban block in-browser requests (CORS). Reaches OneDrive with an already configured rclone remote.
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+// Fetches IMDb / Rotten Tomatoes / Douban scores for every film in the OneDrive Films folder and saves them as ratings.json in
+// CoFilm's app folder. Runs in GitHub Actions every hour (.github/workflows/ratings.yml), so a new upload gets its scores with no
+// computer or open page needed. It must run outside the browser: RT and Douban block in-browser requests (CORS).
+// The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
+import { createJobAuth } from './job-auth.mjs';
+import { createGraph } from '../lib/graph.mjs';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf } from '../lib/catalog.mjs';
+import { libraryRecord } from '../lib/sync.mjs';
 
-const RCLONE = process.env.COFILM_RCLONE || 'rclone', DIR = process.env.COFILM_DIR;   // e.g. onedrive:Apps/CoFilm
-if (!DIR) { console.error('Missing COFILM_DIR'); process.exit(1); }
-const onlyImdb = new Set((process.env.RATINGS_IMDB || '').split(/[,\s]+/).filter(Boolean));   // refresh just these, now
-if ([...onlyImdb].some(id => !/^tt\d+$/.test(id))) throw Error('Invalid RATINGS_IMDB filter');
+const TMDB = process.env.TMDB_KEY;
+if (!TMDB || !process.env.COFILM_JOB_KEY) { console.error('Missing TMDB_KEY or COFILM_JOB_KEY'); process.exit(1); }
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const MUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const get = async (url, opts = {}) => { const r = await fetch(url, { signal: AbortSignal.timeout(25000), ...opts, headers: { 'User-Agent': UA, ...(opts.headers || {}) } }); if (!r.ok) throw new Error(r.status + ' ' + new URL(url).hostname); return r; };
+const get = async (url, opts = {}) => { const r = await fetch(url, { signal: AbortSignal.timeout(25000), ...opts, headers: { 'User-Agent': UA, ...(opts.headers || {}) } }); if (!r.ok) throw new Error(r.status + ' ' + new URL(url).hostname); return r; };   // no paths or keys in errors
 
 // ---- OneDrive ----
-const rclone = (...args) => execFileSync(RCLONE, args, { encoding: 'utf8', timeout: 180e3, maxBuffer: 64 << 20 });
-const present = new Set(JSON.parse(rclone('lsjson', DIR, '--files-only')).map(f => f.Name));   // a failure here stops the job
-const readFile = name => (present.has(name) ? rclone('cat', `${DIR}/${name}`) : null);
-const library = readFile('library.json');
-if (!library) { console.log('No library.json yet: open CoFilm once.'); process.exit(0); }
-const films = Object.values(JSON.parse(library).films || {}).filter(f => /^tt\d+$/.test(f?.id || ''));
-const previous = parseRatings(readFile('ratings.json')), prev = previous.items;
-const matched = [...new Map(films.map(f => [f.id, { imdb: f.id, title: f.title, orig: f.orig, year: f.year, aliases: f.aliases || [], kw: f.kw || [] }])).values()]
-  .filter(t => (onlyImdb.size ? onlyImdb.has(t.imdb) : ratingDue(prev[t.imdb], t.year)));
-console.log(`${new Date().toISOString()} ${films.length} films, ${matched.length} to refresh`);
-if (!matched.length) process.exit(0);
+const auth = createJobAuth({ file: 'job/token.enc.json', key: process.env.COFILM_JOB_KEY });
+const graph = createGraph(auth.getAccessToken, (url, o) => fetch(url, { signal: AbortSignal.timeout(60000), ...o }));
+const files = await graph.listFilms();
+const parsed = new Map();
+for (const f of files) {
+  if (!(VIDEO_EXT.test(f.name) || f.video || (f.size > 3e8 && !SUB_EXT.test(f.name)))) continue;
+  const p = parseName(f.name); if (p.kind === 'movie') parsed.set('movie:' + keyOf(p), p);
+}
+const [state, known] = await Promise.all(['state.json', 'library.json'].map(n => graph.readApp(n)));
+const fixes = state?.data?.fix || {}, records = known?.data?.films || {};
+
+// ---- which film is it? A match fixed by hand, then what CoFilm already worked out, then the same TMDB search as the site. ----
+const tm = async p => (await get(`https://api.themoviedb.org/3${p}${p.includes('?') ? '&' : '?'}api_key=${TMDB}`)).json();
+async function search(p) {
+  for (const t of /^the /i.test(p.title) ? [p.title, p.title.slice(4)] : [p.title]) for (const yp of p.year ? [`&year=${p.year}`, ''] : ['']) {
+    let best = null, bs = 0;
+    for (const x of (await tm(`/search/movie?query=${encodeURIComponent(t)}${yp}`)).results || []) {
+      const y = parseInt((x.release_date || '0').slice(0, 4), 10), dy = p.year && y ? Math.abs(y - p.year) : 0;
+      if (p.year && y && dy > 1) continue;
+      const s = Math.max(tscore(x.title, t), tscore(x.original_title, t)) - dy * .3 + Math.min(x.popularity || 0, 50) / 100 + (x.poster_path ? .2 : 0);
+      if (s > bs) { bs = s; best = x; }
+    }
+    if (best && bs >= 1) return best.id;
+  }
+  return null;
+}
+async function identify(key, p) {
+  const fix = fixes[key] && !fixes[key].x ? fixes[key].id : null, rec = records[key];
+  if (rec?.full && (!fix || rec.id === fix)) return rec;
+  const id = fix ? (await tm(`/find/${fix}?external_source=imdb_id`)).movie_results?.[0]?.id : await search(p);
+  if (!id) return rec && (!fix || rec.id === fix) ? rec : fix ? { id: fix, title: p.title, year: p.year } : null;
+  const d = await tm(`/movie/${id}?append_to_response=external_ids,translations,alternative_titles,keywords`);
+  const imdb = fix || d.external_ids?.imdb_id || d.imdb_id;
+  return imdb ? libraryRecord({ parsed: p, meta: { id: imdb, name: d.title, year: (d.release_date || '').slice(0, 4) } }, d) : null;
+}
+const films = new Map(); let unmatched = 0;
+for (const [key, p] of parsed) {
+  try { const f = await identify(key, p); if (/^tt\d+$/.test(f?.id || '')) films.set(f.id, f); else unmatched++; } catch (e) { unmatched++; console.warn('tmdb', e.message); }
+}
+let file = await graph.readApp('ratings.json');
+const previous = parseRatings(file ? JSON.stringify(file.data) : null), prev = previous.items;
+const matched = [...films.values()].filter(f => process.env.RATINGS_ALL === 'true' || ratingDue(prev[f.id], f.year))
+  .map(f => ({ imdb: f.id, title: f.title, orig: f.orig, year: f.year, aliases: f.aliases || [], kw: f.kw || [] }));
+console.log(`${parsed.size} films, ${unmatched} unmatched, ${matched.length} to refresh`);
 
 // ---- rating sources ----
 async function wikidata(ids) {
@@ -86,7 +118,7 @@ async function doubanSearch(t) {
 }
 
 // ---- run ----
-let wd = {}; try { wd = await wikidata(matched.map(m => m.imdb)); } catch (e) { console.warn('wikidata', e.message); }
+let wd = {}; if (matched.length) try { wd = await wikidata(matched.map(m => m.imdb)); } catch (e) { console.warn('wikidata', e.message); }
 const items = {};
 for (const t of matched) {
   const old = prev[t.imdb] || {}, out = { t: Date.now(), imdb: { u: `https://www.imdb.com/title/${t.imdb}/`, v: old.imdb?.v || null } };
@@ -116,10 +148,13 @@ for (const t of matched) {
   items[t.imdb] = out;
   await sleep(1500);
 }
-const text = JSON.stringify(mergeRatings(previous, items));   // films not refreshed now keep their record
-parseRatings(text);
-const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cofilm-')), 'ratings.json');
-try { fs.writeFileSync(tmp, text, { mode: 0o600 }); rclone('copyto', tmp, `${DIR}/ratings.json`, '--ignore-times'); }
-finally { fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); }
-const n = k => Object.values(items).filter(x => x[k]?.v).length;
-console.log(`saved ${Object.keys(items).length} films (IMDb ${n('imdb')}, RT ${n('rt')}, Douban ${n('db')})`);
+if (matched.length) {
+  let saved = null;
+  for (let i = 0; i < 3 && !saved; i++) {                          // films not refreshed now keep their record
+    if (i) file = await graph.readApp('ratings.json');
+    saved = await graph.writeApp('ratings.json', mergeRatings(parseRatings(file ? JSON.stringify(file.data) : null), items), file?.etag);
+  }
+  if (!saved) throw Error('ratings.json kept changing; nothing saved');
+  const n = k => Object.values(items).filter(x => x[k]?.v).length;
+  console.log(`saved ${Object.keys(items).length} films (IMDb ${n('imdb')}, RT ${n('rt')}, Douban ${n('db')})`);
+}

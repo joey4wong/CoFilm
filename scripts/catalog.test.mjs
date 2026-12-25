@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, titlesWithPerson, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, pickGalaxyMovies } from '../lib/catalog.mjs';
+import { parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, titlesWithPerson, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, pickGalaxyMovies, subtitlesFor } from '../lib/catalog.mjs';
 
 test('movie filename keeps its stable progress/cache key', () => {
   const p = parseName('Konigin.der.Nacht.2017.1080p.AMZN.WEB-DL.DDP2.0.H.264.mkv');
@@ -69,4 +69,14 @@ test('life dates read naturally and empty parts are skipped',()=>{
   assert.equal(formatDay('1974-01-12'),'January 12, 1974');assert.equal(formatDay(''),'');assert.equal(formatDay('1974'),'');
   assert.equal(lifeLine({birth:'1974-01-12',place:'Bonn, Germany'}),'Born January 12, 1974 \u00b7 Bonn, Germany');
   assert.equal(lifeLine({birth:'1920-03-01',death:'1999-05-02',place:''}),'Born March 1, 1920 \u00b7 Died May 2, 1999');assert.equal(lifeLine({}),'');
+});
+test('subtitles need the same file name, or the same full title and year',()=>{
+  const S=['The.Drama.2026.1080p.WEBRip.x265.10bit.AAC5.1-YTS..srt','The.Birthday.Party.2026.1080p.WEBRip.x264.AAC5.1-YTS.srt','The.Invite.2026.1080p.WEBRip.10Bit.DDP5.1.x265-NeoNoir.srt','Clue.1985.en.srt','Clue.1985.zh.srt','Clue.2.1985.srt','Secretary.2003.srt'].map(name=>({name}));
+  const of=name=>subtitlesFor({name},S).map(s=>s.name);
+  assert.deepEqual(of('The.Further.Mis-Adventures.Of.Cliff.Booth.2026.2160p.NF.WEB-DL.mkv'),[]);
+  assert.deepEqual(of('The.Drama.2026.1080p.WEBRip.x265.10bit.AAC5.1-YTS.mp4'),[S[0].name]);           // stray dot before .srt
+  assert.deepEqual(of('The.Invite.2026.2160p.BluRay.mkv'),[S[2].name]);                                  // another release of the same film
+  assert.deepEqual(of('Clue.1985.mkv'),['Clue.1985.en.srt','Clue.1985.zh.srt']);assert.deepEqual(of('Clue.1985.2160p.mkv'),['Clue.1985.en.srt','Clue.1985.zh.srt']);
+  assert.deepEqual(subtitlesFor({name:'Alien.mkv'},[{name:'Alien.3.1992.srt'},{name:'Aliens.srt'},{name:'Alien.en.srt'}]).map(s=>s.name),['Alien.en.srt']);
+  assert.deepEqual(of('Secretary.2002.1080p.mp4'),[]);assert.deepEqual(of('The.Odyssey.2026.mkv'),[]);
 });

@@ -1,8 +1,8 @@
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn } from './lib/catalog.mjs?v=156';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=156';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=156';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=156';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=156';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, tscore as titleScore, isFreshMeta, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=157';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=157';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=157';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=157';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=157';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -196,24 +196,13 @@ async function pool(arr, n, fn) {
 function buildItems(files) {
   const vids = files.filter(f => VIDEO_EXT.test(f.name) || f.video || /^video\//.test(f.file?.mimeType || '') || (f.size > 3e8 && !SUB_EXT.test(f.name)));
   const subs = files.filter(f => SUB_EXT.test(f.name));
-  const stem = n => n.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\.+$/, '').toLowerCase();
-  const findSubs = v => {
-    const s = stem(v.name);
-    let hits = subs.filter(x => stem(x.name) === s || stem(x.name).startsWith(s));
-    if (!hits.length) {
-      const p = parseName(v.name), first = p.title.split(' ')[0].toLowerCase();
-      const c = subs.filter(x => { const q = parseName(x.name); return q.year === p.year && q.title.split(' ')[0].toLowerCase() === first; });
-      if (c.length) hits = c;
-    }
-    return hits;
-  };
   const map = new Map();
   for (const v of vids) {
     const p = parseName(v.name);
     if (p.kind === 'series') continue;                           // TV episodes in OneDrive are ignored
     const k = p.kind + ':' + keyOf(p);
     const file = { id: v.id, name: v.name, size: v.size, added: Date.parse(v.lastModifiedDateTime || v.createdDateTime),
-      video: v.video, thumb: stillOf(v), subs: findSubs(v).map(s => ({ id: s.id, name: s.name })) };
+      video: v.video, thumb: stillOf(v), subs: subtitlesFor(v, subs).map(s => ({ id: s.id, name: s.name })) };
     if (!map.has(k)) map.set(k, { key: k, parsed: p, files: [], added: 0 });
     const it = map.get(k);
     it.files.push(file);
@@ -366,7 +355,7 @@ async function saveFix(it, id) {
   if (oldMeta) LS.set(mk, oldMeta); else LS.del(mk);
   return false;
 }
-// The ratings job on the Mac works from this list, so it needs neither the TMDB key nor its own matching.
+// Tells the ratings job which film each title is, so both always agree. The job finds new uploads by itself.
 let publishing = false;
 async function publishLibrary() {
   if (publishing || !signedIn || !state.items.length) return;
