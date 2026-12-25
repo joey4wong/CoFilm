@@ -29,7 +29,7 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 Use Node.js 22+ and run `npm run check`. There are no npm dependencies to install. This checks syntax, local HTML assets and the automated tests. The same checks run on pushes and pull requests.
 
 ## Ratings job
-`.github/workflows/ratings.yml` runs `scripts/ratings.mjs` every hour in GitHub Actions. It lists the OneDrive Films folder itself, identifies new uploads, and writes `ratings.json` to CoFilm's app folder; no computer or open page is involved. New films are looked up at the next run, recent films daily, older films weekly. Force a full refresh with Actions > Update ratings > Run workflow.
+`.github/workflows/ratings.yml` asks GitHub Actions to run `scripts/ratings.mjs` every 20 minutes (GitHub delays or skips many scheduled runs). It lists the OneDrive Films folder itself, identifies new uploads, and writes `ratings.json` to CoFilm's app folder; no computer or open page is involved. New films are looked up at the next run, recent films daily, older films weekly. Force a full refresh with Actions > Update ratings > Run workflow.
 
 - **Access**: a Microsoft refresh token with the same two permissions as the site, stored encrypted (AES-256-GCM) in `job/token.enc.json`. The key exists only as the repository secret `COFILM_JOB_KEY`. Microsoft replaces the token as it is used; the job commits the new one weekly.
 - **Revoke**: delete the secret, and remove CoFilm at https://account.live.com/consent/Manage.

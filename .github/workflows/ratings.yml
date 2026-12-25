@@ -1,7 +1,7 @@
 name: Update ratings
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '7,27,47 * * * *'   # GitHub delays and skips scheduled runs, so ask often; a run with nothing due ends quickly
   workflow_dispatch:
     inputs:
       all:

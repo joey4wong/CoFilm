@@ -1,5 +1,5 @@
 // Fetches IMDb / Rotten Tomatoes / Douban scores for every film in the OneDrive Films folder and saves them as ratings.json in
-// CoFilm's app folder. Runs in GitHub Actions every hour (.github/workflows/ratings.yml), so a new upload gets its scores with no
+// CoFilm's app folder. Runs on a schedule in GitHub Actions (.github/workflows/ratings.yml), so a new upload gets its scores with no
 // computer or open page needed. It must run outside the browser: RT and Douban block in-browser requests (CORS).
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
