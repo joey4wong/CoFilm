@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=159';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=159';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=159';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=159';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=159';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=159';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=159';
-import { applyGlass } from './lib/glass.mjs?v=159';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=159';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=159';
+import { $, esc, LS, toast } from './lib/base.mjs?v=160';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=160';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=160';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=160';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=160';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=160';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=160';
+import { applyGlass } from './lib/glass.mjs?v=160';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=160';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=160';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -1041,16 +1041,32 @@ function signOut() {
   closePlayer(); render(); openSetup();
 }
 // The wallpaper starts glitching on the click and stays up: normally the sign-in happens in the background and this page
-// never navigates (a navigation shows a blank, black frame). Only if Microsoft needs a password or a choice do we go there.
+// never navigates (a navigation shows a blank, black frame, and a pinned tab opens it in a new tab). If Microsoft needs a
+// password, passkey or choice, its page opens in a small window that closes itself. Touch devices go there in the same tab
+// instead: a window opened by an iOS home-screen app lands in Safari, with separate storage.
+const signInByWindow = () => matchMedia('(pointer: fine)').matches && !navigator.standalone;
+let windowFirst = false, signInRun = 0;
 $('#msSignIn').onclick = async () => {
+  const run = ++signInRun;
+  const back = (message = '') => { if (run !== signInRun || signedIn) return; openSetup(); $('#codeMsg').textContent = message; };
   $('#setup').hidden = true; showBoot();
   try {
-    if (await auth.signInSilently()) {
-      signedIn = true;
-      for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
-      render(); load(); syncNow();
-    } else await auth.signIn(location.hash);
-  } catch { openSetup(); $('#codeMsg').textContent = 'Could not start Microsoft sign-in. Please try again.'; }
+    let ok = !windowFirst && await auth.signInSilently();
+    if (run !== signInRun) return;
+    if (!ok) {
+      if (!signInByWindow()) { await auth.signIn(location.hash); return; }
+      ok = await auth.signInWindow({ onClosed: () => back() });
+      if (run !== signInRun) return;
+    }
+    windowFirst = false;
+    if (!ok) { back('Microsoft sign-in did not finish. Please try again.'); return; }
+    signedIn = true; $('#setup').hidden = true; showBoot();
+    for (const key of ['cofilm:files', 'cofilm:listedAt']) sessionStorage.removeItem(key);
+    render(); load(); syncNow();
+  } catch (e) {
+    windowFirst = Boolean(e?.blocked); // The next click opens the window at once, which browsers allow.
+    back(e?.blocked ? 'Microsoft needs you to sign in. Click again to open its window.' : 'Could not start Microsoft sign-in. Please try again.');
+  }
 };
 // Back button from the Microsoft page: the browser may restore this page mid-glitch.
 addEventListener('pageshow', e => { if (e.persisted && !signedIn) openSetup(); });

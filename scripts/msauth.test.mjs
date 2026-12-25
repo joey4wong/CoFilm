@@ -301,3 +301,29 @@ test('signing out cancels a silent sign-in still in flight', async t => {
   assert.equal(await pending, false);
   assert.equal(env.session.size, 0);
 });
+
+test('window sign-in stores tokens without navigating this page, with a state the callback page can recognise', async t => {
+  const env = browser(t);
+  let asked;
+  const auth = createMicrosoftAuth({ ...settings, openWindow: (url, state) => { asked = new URL(url); return { answer: Promise.resolve('?code=window-code&state=' + state), stop() {} }; } });
+  env.respond(() => result('window-token', 'window-refresh'));
+  assert.equal(await auth.signInWindow(), true);
+  assert.match(asked.searchParams.get('state'), /^popup\.[A-Za-z0-9_-]{43}$/);
+  assert.equal(asked.searchParams.has('prompt'), false);
+  assert.equal(env.authorization, undefined);
+  assert.equal(env.local.size, 0);
+  assert.equal(createHash('sha256').update(env.requests[0].body.code_verifier).digest('base64url'), asked.searchParams.get('code_challenge'));
+  assert.equal(await auth.getAccessToken(), 'window-token');
+});
+
+test('window sign-in reports a blocked window, a cancel and a forged state without a token request', async t => {
+  const env = browser(t);
+  await assert.rejects(createMicrosoftAuth({ ...settings, openWindow: () => null }).signInWindow(), { blocked: true });
+  for (const answer of ['?error=access_denied&state=STATE', '?code=x&state=popup.forged', null]) {
+    const auth = createMicrosoftAuth({ ...settings, openWindow: (url, state) => ({ answer: Promise.resolve(answer?.replace('STATE', state)), stop() {} }) });
+    assert.equal(await auth.signInWindow(), false);
+  }
+  assert.equal(env.authorization, undefined);
+  assert.equal(env.requests.length, 0);
+  assert.equal(env.session.size, 0);
+});
