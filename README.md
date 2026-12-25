@@ -16,7 +16,7 @@ A static, browser-only OneDrive movie library. GitHub Pages serves native JavaSc
 - `scripts/vendor-movi.mjs`: refreshes that copy. Upgrade with `node scripts/vendor-movi.mjs <version>`, which also updates `MOVI_VERSION` and the checksum in `index.html`; `npm run check` fails if the two or the checksum disagree.
 - `scripts/ratings-store.mjs`: rating file rules: fail-closed reading, merging, and when a film is due again.
 
-The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during ordinary browsing. It loads from this site (`vendor/movi-player/<version>/`, ~3.7 MB gzipped); if that fails or takes longer than 12 seconds, the byte-identical file on jsDelivr is used instead, and the browser refuses it unless its checksum matches. Cached titles appear before OneDrive revalidation; fresh metadata is not fetched or processed twice.
+The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during ordinary browsing. It loads from this site (`vendor/movi-player/<version>/`, ~3.7 MB gzipped); if that fails or takes longer than 12 seconds, the byte-identical file on jsDelivr is used instead, and the browser refuses it unless its checksum matches. An MKV always opens at 0.1 s and a resumed one jumps from there: a first jump to 0 or into the middle would make the engine search the whole file (6-15 s instead of 1-3 s). Cached titles appear before OneDrive revalidation; fresh metadata is not fetched or processed twice.
 
 ## Using the site
 - **Movies page**: every film on a helix, newest first; filter by genre, decade, country, 4K only or Unwatched to get a grid. The choice lasts for this visit.

@@ -41,8 +41,8 @@ const log = [];
 const player = await import('../lib/player.mjs');
 const film = { id: 'f1', name: 'Film.2000.mkv', size: 10, subs: [{ id: 's1', name: 'Film.2000.srt' }] };
 const item = { key: 'movie:film|2000', files: [film], meta: null };
-let links = {}, renders = 0;
-const needs = { fileOf: id => (id === 'f1' ? { it: item, f: film } : null), posOf: () => null, title: () => 'Film', seenAt: .92, setSeen: (it, on) => log.push('seen ' + on), syncSoon() {}, signOut: () => log.push('sign out'), render: () => renders++,
+let links = {}, renders = 0, saved = null;
+const needs = { fileOf: id => (id === 'f1' ? { it: item, f: film } : null), posOf: () => saved, title: () => 'Film', seenAt: .92, setSeen: (it, on) => log.push('seen ' + on), syncSoon() {}, signOut: () => log.push('sign out'), render: () => renders++,
   download: id => new Promise((resolve, reject) => { links[id] = { resolve, reject }; }) };
 player.connectPlayer(needs);
 const settle = () => new Promise(r => setImmediate(() => setImmediate(r)));
@@ -64,7 +64,7 @@ const key = (k, extra = {}) => {
   if (!e.stopped) e.handled = player.playerShortcut(e);
   return e;
 };
-test.beforeEach(() => { $('#player').hidden = true; log.length = 0; });
+test.beforeEach(() => { $('#player').hidden = true; log.length = 0; saved = null; film.name = 'Film.2000.mkv'; });
 
 test('closing while OneDrive prepares the link: no hidden film starts afterwards', async () => {
   made.length = 0; links = {};
@@ -107,6 +107,36 @@ test('a film opens with its subtitle, plays, and closing stops it and frees the 
 test('closed within the first moment: the delayed start never plays it', async () => {
   const el = await open(); close();
   await new Promise(r => setTimeout(r, 330)); assert.equal(el.plays, 0);
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+test('an MKV opens just after 0, so the engine never searches the whole file for its first picture', async () => {
+  const el = await open(); assert.equal(el.attrs.startat, '0.10'); close();
+});
+test('a resumed MKV opens at the start, jumps to the saved spot, and only then plays', async () => {
+  saved = { t: 600, d: 5000 };
+  const el = await open(); assert.equal(el.attrs.startat, '0.10');
+  Object.assign(el, { duration: 5000 }); el.emit('loadedmetadata'); el.emit('loadeddata'); await wait(330);
+  assert.equal(el.currentTime, 0); assert.equal(el.plays, 0);                      // too early: the engine would drop the jump
+  el.currentTime = .1; el.emit('seeked'); assert.equal(el.currentTime, 600); assert.equal(el.plays, 0);
+  el.emit('seeked'); assert.equal(el.plays, 1);
+  el.pause(); el.emit('seeked'); assert.equal(el.plays, 1); assert.equal(el.paused, true);   // a later jump keeps the viewer's pause
+  close();
+});
+test('closing a resumed MKV before it reaches the saved spot keeps that spot', async () => {
+  store.set('pos:f1', JSON.stringify({ t: 600, d: 5000 })); saved = { t: 600, d: 5000 };
+  const el = await open(); Object.assign(el, { duration: 5000, currentTime: .1 }); close(); el.emit('seeked');
+  assert.equal(JSON.parse(store.get('pos:f1')).t, 600); assert.equal(el.plays, 0); assert.equal(el.currentTime, .1);
+});
+test('a silent engine cannot keep a resumed MKV waiting forever', async t => {
+  saved = { t: 600, d: 5000 };
+  const el = await open(); t.mock.timers.enable({ apis: ['setTimeout'] }); el.emit('loadeddata');
+  t.mock.timers.tick(8000); assert.equal(el.currentTime, 600); t.mock.timers.tick(8000); assert.equal(el.plays, 1);
+  t.mock.timers.reset(); close();
+});
+test('an MP4 still opens straight at the saved spot', async () => {
+  film.name = 'Film.2000.mp4'; saved = { t: 600, d: 5000 };
+  const el = await open(); assert.equal(el.attrs.startat, '600.00'); await wait(330); assert.equal(el.plays, 1); close();
+  saved = null; assert.equal((await open()).attrs.startat, undefined); close();
 });
 test('arrow keys skip 10 seconds inside the film, and do nothing before it has loaded', async () => {
   const el = await open();
