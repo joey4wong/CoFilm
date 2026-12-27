@@ -623,6 +623,8 @@ html.movies-dark #ambient{display:none!important}
 
 /* ---------- Review (RogerEbert.com) ---------- */
 .dleft .rates{flex-wrap:wrap;row-gap:10px}
+/* On a computer the ratings and the review always share one line: it may run wider than the text column, up to the page margin. */
+@media (min-width:821px){.detail .dtop .dleft > .rates{flex-wrap:nowrap;width:max-content;max-width:calc(100vw - 2*var(--pad))}}
 .rate.review{flex:0 1 auto;min-width:0;gap:7px}
 .rate.review img{flex:none;width:24px;height:auto}
 .rate.review span{min-width:0;overflow:hidden;text-overflow:ellipsis}
