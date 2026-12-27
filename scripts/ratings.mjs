@@ -4,7 +4,7 @@
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
-import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
+import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, scoresUrl, scoreSlugs, starsFromScores, DETAILS, detailsDue, keepDetails } from './reviews.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
 import { VIDEO_EXT, SUB_EXT, parseName, keyOf, searchTmdb } from '../lib/catalog.mjs';
@@ -152,23 +152,45 @@ async function addReviews() {
   console.log(`reviews: ${due.length} looked up, ${due.filter(f => items[f.id]?.eb?.u).length} found`);
 }
 
-// The review's headline (its own small feed) and stars (the film's Wikipedia article), once per review.
+/** The review's stars from Metacritic's critic scores: the film's address there from Wikidata, else guessed from the title and then proved by the review's link. */
+async function starsFromMetacritic(eb, known) {
+  for (const slug of new Set([...known, ...scoreSlugs(eb)])) {
+    const rows = [];
+    for (let total = 1; rows.length < total && rows.length < 200;) {
+      const r = await fetch(scoresUrl(slug, rows.length), { headers: HONEST, redirect: 'manual', signal: AbortSignal.timeout(25000) }); await sleep(700);
+      if ([301, 302, 404].includes(r.status)) break;              // no film at this address
+      if (!r.ok) throw Error(r.status + ' metacritic');
+      const d = (await r.json()).data; if (!d?.items?.length) break;
+      total = d.totalResults; rows.push(...d.items);
+    }
+    const found = starsFromScores(rows, eb, known.includes(slug)); if (found) return found;
+  }
+  return null;
+}
+// The review's headline (its own small feed) and stars (Metacritic, else the film's Wikipedia article), once per review.
 async function addReviewDetails() {
   const recordOf = id => items[id] || prev[id], due = [...films.values()].filter(f => detailsDue(recordOf(f.id)?.eb, f.year));
   if (!due.length) return;
-  const q = `SELECT ?imdb ?a WHERE { VALUES ?imdb { ${due.map(f => `"${f.id}"`).join(' ')} } ?f wdt:P345 ?imdb. ?a schema:about ?f; schema:isPartOf <https://en.wikipedia.org/> }`;
+  const q = `SELECT ?imdb ?a ?m WHERE { VALUES ?imdb { ${due.map(f => `"${f.id}"`).join(' ')} } ?f wdt:P345 ?imdb. OPTIONAL{?a schema:about ?f; schema:isPartOf <https://en.wikipedia.org/>} OPTIONAL{?f wdt:P1712 ?m} }`;
   const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json();
-  const article = Object.fromEntries(j.results.bindings.map(b => [b.imdb.value, decodeURIComponent(b.a.value.split('/wiki/')[1])]));
+  const article = {}, scores = {};
+  for (const { imdb, a, m } of j.results.bindings) {
+    if (a) article[imdb.value] = decodeURIComponent(a.value.split('/wiki/')[1]);
+    const slug = /^movie\/([a-z0-9-]+)$/.exec(m?.value || '')?.[1]; if (slug) (scores[imdb.value] ||= new Set()).add(slug);
+  }
   for (const f of due) {
     const rec = recordOf(f.id), eb = { ...rec.eb };
     try { eb.h ||= parseHeadline(await (await get(headlineUrl(eb.u), { headers: HONEST })).text()); } catch (e) { console.warn('review headline', e.message); }
     if (!eb.h) delete eb.h;
+    const known = () => typeof eb.n === 'number';
     try {
-      if (typeof eb.n !== 'number' && article[f.id]) {
+      if (!known() && eb.u.includes('/great-movie-')) eb.n = 4;      // the site shows its Great Movies essays with four stars; elsewhere the film's first review is listed
+      if (!known()) { const hit = await starsFromMetacritic(eb, [...(scores[f.id] || [])]); if (hit) { eb.n = hit.n; if (!eb.by && hit.by) eb.by = hit.by; } }
+      if (!known() && article[f.id]) {
         const w = await (await get('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&titles=' + encodeURIComponent(article[f.id]), { headers: HONEST })).json();
         const n = parseStars(w.query?.pages?.[0]?.extract || '', eb.by === 'Roger Ebert'); if (n !== null) eb.n = n;
       }
-      eb.x = Date.now();
+      eb.x = Date.now(); eb.q = DETAILS;
     } catch (e) { console.warn('review stars', e.message); }
     items[f.id] = { ...rec, eb };
     await sleep(1000);

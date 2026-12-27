@@ -1,6 +1,6 @@
 // Finds each film's review on RogerEbert.com. The site refuses automated page requests, so its pages are never fetched:
 // links come from the Internet Archive's public list of addresses, critic, date and headline from the site's own RSS feeds,
-// and the stars from the film's Wikipedia article. Only those facts are kept, never the review text.
+// and the stars from Metacritic's list of critic scores or the film's Wikipedia article. Only those facts are kept, never the review text.
 /** Raise this when the matching rules change: every film is then looked up once more, so an old wrong match does not stay. */
 export const RULES = 4;
 const BASE = 'https://www.rogerebert.com/reviews/';
@@ -113,10 +113,28 @@ export function parseStars(text, ebert) {
   const [n] = found;
   return found.size === 1 && n >= 0 && n <= 4 && n * 2 % 1 === 0 ? n : null;
 }
+/** Metacritic writes a rating out of four as a percentage, and each half star has its own number. */
+const SCORE_STARS = { 0: 0, 12: .5, 13: .5, 25: 1, 38: 1.5, 50: 2, 63: 2.5, 75: 3, 88: 3.5, 100: 4 };
+export const scoresUrl = (film, offset) => `https://backend.metacritic.com/reviews/metacritic/critic/movies/${film}/web?offset=${offset}&limit=20&filterBySentiment=all&sort=score`;
+/** Metacritic addresses this film may have, when Wikidata does not know it. */
+export const scoreSlugs = eb => { const t = slugOf(eb.h), y = /-(\d{4})$/.exec(eb.u)?.[1]; return t ? [...(y ? [`${t}-${y}`] : []), t] : []; };
+/**
+ * { n, by } of this very review among Metacritic's rows, or null. A row linking to the same address is proof. Older rows have dead
+ * links: they count only when `sure` (Wikidata says it is this film), and never when they link to another review on the site.
+ */
+export function starsFromScores(rows, eb, sure) {
+  const slugIn = u => /rogerebert\.com\/reviews\/([a-z0-9-]+)/i.exec(u || '')?.[1]?.toLowerCase(), own = slugIn(eb.u);
+  const ours = rows.filter(r => r.publicationSlug === 'rogerebertcom' || r.author === 'Roger Ebert');
+  const row = ours.find(r => slugIn(r.url) === own) || sure && ours.find(r => !slugIn(r.url) && (eb.by !== 'Roger Ebert' || r.author === 'Roger Ebert'));
+  const n = row ? SCORE_STARS[row.score] : undefined;
+  return n === undefined ? null : { n, by: row.author || '' };
+}
+/** Raise this when stars get a new source: reviews still without them are then asked about at once. */
+export const DETAILS = 2;
 /** A review whose headline or stars are still unknown is asked about again: daily while the film is new or the headline is missing, else monthly. */
 export function detailsDue(rec, year, now = Date.now()) {
   if (!rec?.u || rec.h && typeof rec.n === 'number') return false;
-  return !rec.x || now - rec.x >= (!rec.h || !year || new Date(now).getFullYear() - year <= 1 ? 23 : 24 * 30) * 36e5;
+  return !rec.x || rec.q !== DETAILS || now - rec.x >= (!rec.h || !year || new Date(now).getFullYear() - year <= 1 ? 23 : 24 * 30) * 36e5;
 }
 /** The same review looked up again keeps what is already known about it. */
-export const keepDetails = (rec, old) => rec.u && rec.u === old?.u ? { ...rec, ...(!rec.h && old.h && { h: old.h }), ...(typeof old.n === 'number' && { n: old.n }), ...(old.x && { x: old.x }) } : rec;
+export const keepDetails = (rec, old) => rec.u && rec.u === old?.u ? { ...rec, ...(!rec.h && old.h && { h: old.h }), ...(typeof old.n === 'number' && { n: old.n }), ...(!rec.by && old.by && { by: old.by }), ...(old.x && { x: old.x, q: old.q }) } : rec;

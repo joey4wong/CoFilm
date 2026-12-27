@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, slugOf, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
+import { RULES, slugOf, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, parseHeadline, parseStars, detailsDue, keepDetails, scoreSlugs, starsFromScores, DETAILS } from './reviews.mjs';
 const find = (title, year, slugs, people = []) => findReview({ title, year }, slugs, async () => people);
 test('titles become the site\u2019s address style', () => { assert.equal(slugOf('Sex, Lies, and Videotape'), 'sex-lies-and-videotape'); assert.equal(slugOf('Vampire\u2019s Kiss'), 'vampires-kiss'); assert.equal(slugOf('Am\u00e9lie & Co.'), 'amelie-and-co'); });
 test('a later American release still matches', async () => { assert.equal(await find('Bitter Moon', 1992, ['bitter-moon-1994']), 'bitter-moon-1994'); assert.equal(await find('1900', 1976, ['1900-1977']), '1900-1977'); });
@@ -59,6 +59,15 @@ test('no stars are taken when the article does not clearly give this critic\u201
 test('details are asked for until known and survive a new lookup', () => {
   const now = Date.UTC(2026, 11, 27), day = 864e5;
   assert.ok(detailsDue({ u: 'x' }, 1985, now)); assert.ok(!detailsDue({ u: 'x', h: 'H', n: 0 }, 1985, now)); assert.ok(!detailsDue({}, 1985, now));
-  assert.ok(!detailsDue({ u: 'x', h: 'H', x: now - day }, 1985, now)); assert.ok(detailsDue({ u: 'x', h: 'H', x: now - day }, 2026, now));
-  assert.deepEqual(keepDetails({ u: 'x', t: 2 }, { u: 'x', h: 'H', n: 0, x: 1 }), { u: 'x', t: 2, h: 'H', n: 0, x: 1 }); assert.deepEqual(keepDetails({ u: 'y' }, { u: 'x', h: 'H' }), { u: 'y' });
+  assert.ok(!detailsDue({ u: 'x', h: 'H', x: now - day, q: DETAILS }, 1985, now)); assert.ok(detailsDue({ u: 'x', h: 'H', x: now - day, q: DETAILS }, 2026, now)); assert.ok(detailsDue({ u: 'x', h: 'H', x: now - day }, 1985, now));
+  assert.deepEqual(keepDetails({ u: 'x', t: 2 }, { u: 'x', h: 'H', n: 0, by: 'B', x: 1, q: 2 }), { u: 'x', t: 2, h: 'H', n: 0, by: 'B', x: 1, q: 2 }); assert.deepEqual(keepDetails({ u: 'y' }, { u: 'x', h: 'H' }), { u: 'y' });
+});
+test('stars from Metacritic: only this very review counts', () => {
+  const B = 'https://www.rogerebert.com/reviews/', row = (score, slug, author = 'A', pub = 'rogerebertcom') => ({ score, author, publicationSlug: pub, url: slug && B + slug });
+  assert.deepEqual(starsFromScores([row(100, 'other-2026'), row(38, 'dreams-x-film-review-2026', 'Brian Tallerico')], { u: B + 'dreams-x-film-review-2026' }), { n: 1.5, by: 'Brian Tallerico' });
+  assert.equal(starsFromScores([row(50, 'dreams-sex-love-film-review-2025')], { u: B + 'dreams-x-film-review-2026' }, true), null);
+  const old = { score: 88, author: 'Roger Ebert', publicationSlug: 'chicago-sun-times', url: 'http://rogerebert.suntimes.com/apps/x' }, eb = { u: B + 'trading-places-1983', by: 'Roger Ebert' };
+  assert.deepEqual(starsFromScores([old], eb, true), { n: 3.5, by: 'Roger Ebert' }); assert.equal(starsFromScores([old], eb, false), null);
+  assert.equal(starsFromScores([{ ...old, author: 'Pauline Kael' }], eb, true), null); assert.equal(starsFromScores([{ ...old, score: 80 }], eb, true), null);
+  assert.deepEqual(scoreSlugs({ h: 'Lover for a Day', u: B + 'lover-for-a-day-2018' }), ['lover-for-a-day-2018', 'lover-for-a-day']);
 });
