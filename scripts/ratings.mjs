@@ -26,18 +26,17 @@ for (const f of files) {
   if (!(VIDEO_EXT.test(f.name) || f.video || (f.size > 3e8 && !SUB_EXT.test(f.name)))) continue;
   const p = parseName(f.name); if (p.kind === 'movie') parsed.set('movie:' + keyOf(p), p);
 }
-const [state, known] = await Promise.all(['state.json', 'library.json'].map(n => graph.readApp(n)));
-const fixes = state?.data?.fix || {}, records = known?.data?.films || {};
+const records = (await graph.readApp('library.json'))?.data?.films || {};
 
-// ---- which film is it? A match fixed by hand, then what CoFilm already worked out, then the same TMDB search as the site. ----
+// ---- which film is it? What CoFilm already worked out, then the same TMDB search as the site. ----
 const tm = async p => (await get(`https://api.themoviedb.org/3${p}${p.includes('?') ? '&' : '?'}api_key=${TMDB}`)).json();
 async function identify(key, p) {
-  const fix = fixes[key] && !fixes[key].x ? fixes[key].id : null, rec = records[key];
-  if (rec?.full && (!fix || rec.id === fix)) return rec;
-  const id = fix ? (await tm(`/find/${fix}?external_source=imdb_id`)).movie_results?.[0]?.id : await searchTmdb(p, tm);
-  if (!id) return rec && (!fix || rec.id === fix) ? rec : fix ? { id: fix, title: p.title, year: p.year } : null;
+  const rec = records[key];
+  if (rec?.full) return rec;
+  const id = await searchTmdb(p, tm);
+  if (!id) return rec || null;
   const d = await tm(`/movie/${id}?append_to_response=external_ids,translations,alternative_titles,keywords`);
-  const imdb = fix || d.external_ids?.imdb_id || d.imdb_id;
+  const imdb = d.external_ids?.imdb_id || d.imdb_id;
   return imdb ? libraryRecord({ parsed: p, meta: { id: imdb, name: d.title, year: (d.release_date || '').slice(0, 4) } }, d) : null;
 }
 const films = new Map(); let unmatched = 0;

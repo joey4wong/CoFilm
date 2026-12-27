@@ -364,8 +364,10 @@ test('a film page recommends nothing, and fits one screen on a computer',()=>{
   assert.match(css,/\.detail\.fit\{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden\}/);
   assert.match(source,/innerWidth > 820 && innerHeight >= 700 \? Math\.min\(base, Math\.max\(88, innerHeight \* \.13\)\)/);
 });
-test('Fix match ends the line with the file facts',()=>{
-  assert.match(source,/\.map\(esc\)\.concat\('<button type="button" class="fixlink" data-fix>Fix match<\/button>'\)\.join\(' · '\)/);
+test('the file name is a faint line at the very end of a film page, and matching by hand is gone',()=>{
+  assert.match(source,/<p class="fileinfo">\$\{\[f\.name, fmtSize\(f\.size\)[^\n]*join\(' · '\)\}<\/p><\/div>`;/);
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
+  for(const s of [source,html,css])assert.doesNotMatch(s,/Fix match|data-fix|fixOf|saveFix|fixlink|id="fix"/);
 });
 test('a film page: year, genre, runtime and 4K on one line, the three ratings below, no info panel',()=>{
   const {metaRow}=fnMany(['metaRow'],{esc:String,I:{star:'STAR',cal:''},quality:()=>'4K',yearOf:()=>'2026',fmtRuntime:r=>r?'2h 21m':''});

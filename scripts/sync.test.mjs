@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeState, sameState, pruneState, createSync, libraryRecord, staleRecords } from '../lib/sync.mjs';
-import { videoHeight, byQuality, imdbIdIn, filterMovieFacts, moviesFlowActive } from '../lib/catalog.mjs';
+import { videoHeight, byQuality, filterMovieFacts, moviesFlowActive } from '../lib/catalog.mjs';
 import { createGraph } from '../lib/graph.mjs';
 // One shared remote file with ETags, and any number of devices.
 function cloud(data=null){let etag=data?1:0;const c={data,writes:0,read:async(n,known)=>c.data?(known?.etag===String(etag)?known:{data:structuredClone(c.data),etag:String(etag)}):null,
@@ -20,7 +20,7 @@ test('two devices end up with the same state',async()=>{
   const w=c.writes;await a.sync.sync();await b.sync.sync();assert.equal(c.writes,w);                       // nothing new: no write
 });
 test('losing a write race re-reads and merges instead of overwriting',async()=>{
-  const c=cloud({v:1,pos:{},subd:{},seen:{},fix:{}}),a=device(c,{seen:{mine:{on:true,at:1}}});
+  const c=cloud({v:1,pos:{},subd:{},seen:{}}),a=device(c,{seen:{mine:{on:true,at:1}}});
   c.before=async()=>c.put(mergeState({seen:{theirs:{on:true,at:1}}}));
   await a.sync.sync();assert.deepEqual(Object.keys(c.data.seen).sort(),['mine','theirs']);
 });
@@ -58,10 +58,6 @@ test('ratings list: Chinese aliases are kept, and a device without a TMDB key on
 test('versions: the best picture leads and an explicit resolution beats "4K scan"',()=>{
   assert.equal(videoHeight({name:'The.Devils.1971.35mm.4K.Scan.1080P.mkv'}),1080);assert.equal(videoHeight({name:'Clue.1985.UHD.mkv'}),2160);assert.equal(videoHeight({name:'x.mkv',video:{width:1920}}),1080);
   assert.deepEqual([{name:'a.1080p.mkv',size:9},{name:'b.2160p.mkv',size:1},{name:'c.1080p.mkv',size:10}].sort(byQuality).map(f=>f.name[0]),['b','c','a']);
-});
-test('IMDb IDs are read from links and bare text only',()=>{
-  assert.equal(imdbIdIn('https://www.imdb.com/title/tt0083658/?ref_=x'),'tt0083658');assert.equal(imdbIdIn(' TT38503727 '),'tt38503727');
-  for(const bad of ['','blade runner','tt123','xtt0083658'])assert.equal(imdbIdIn(bad),'');
 });
 test('Unwatched is a filter that switches Movies to the grid',()=>{
   assert.equal(moviesFlowActive({unwatched:true}),true);assert.deepEqual(filterMovieFacts([{seen:true,id:1},{seen:false,id:2}],{unwatched:true}).map(f=>f.id),[2]);

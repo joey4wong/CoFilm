@@ -79,7 +79,9 @@ main{min-height:100vh}
 .dtop{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;padding:190px var(--pad) 40px;min-height:100vh;gap:clamp(24px,4vw,56px);padding-inline:var(--pad)}
 
 .dleft .desc{-webkit-line-clamp:unset;display:block;font-weight:500}
-.fileinfo{margin-top:22px;font-size:13px;color:var(--muted);word-break:break-all;line-height:1.6;max-width:100%}
+/* The file on OneDrive: a faint line in the bottom left corner of the page. */
+.fileinfo{position:relative;z-index:2;margin:0;padding:18px var(--pad) 20px;font-size:12px;line-height:1.5;color:rgba(255,255,255,.4);overflow-wrap:anywhere}
+.cast-section + .fileinfo{padding-top:0}
 .cast{display:flex;gap:18px;overflow-x:auto;padding:12px var(--pad) 16px;scrollbar-width:none}
 .person{flex:0 0 180px;flex-basis:clamp(120px,10vw,170px)}
 .person .face{border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;color:rgba(255,255,255,.85);border:0;width:100%;height:auto;aspect-ratio:4/5;font-size:clamp(34px,4vw,56px);object-fit:cover;background-color:#222}
@@ -556,20 +558,14 @@ html.movies-dark #ambient{display:none!important}
   #setup:not(.signed-in):not(.x)::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}
 }
 
-/* Watched toggle, version choice, Fix match, and removing a film from Continue watching. */
+/* Watched toggle, version choice, and removing a film from Continue watching. */
 .glass-action.seen svg{opacity:.75;transition:opacity .2s}
 .glass-action.seen.on.lg{background:rgba(255,255,255,.92)!important;color:#14161b;text-shadow:none}
 .glass-action.seen.on svg{opacity:1;stroke-width:2.6}
 .versions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .version{padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.22);color:rgba(255,255,255,.82);font:inherit;font-size:13px;cursor:pointer}
 .version.on{background:rgba(255,255,255,.92);border-color:transparent;color:#14161b;font-weight:600}
-.versions + .fileinfo{margin-top:12px}
-.fixlink{padding:4px 0;margin:-4px 0;white-space:nowrap;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.fixlink:hover{color:#fff}
-:is(.version,.fixlink):focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
-#fixFile{word-break:break-all}
-#fixMsg:empty,#fix [hidden]{display:none!important}
-#fix .actions{flex-wrap:wrap;margin-bottom:0}
+.version:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
 .chip-short{display:none}
 @media (max-width:600px){.chip-long{display:none}.chip-short{display:inline}.movie-chip{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:360px){.movie-chip{padding:8px 2px;font-size:10.5px}}
@@ -641,7 +637,7 @@ html.movies-dark #ambient{display:none!important}
 @media (min-width:821px) and (min-height:700px){
   .detail.fit{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden}
   .detail.fit .bg{height:100%}
-  .detail.fit .dtop{flex:1 1 0;min-height:0;flex-direction:row;align-items:flex-end;padding:92px var(--pad) 22px}
+  .detail.fit .dtop{flex:1 1 0;min-height:0;flex-direction:row;align-items:flex-end;justify-content:flex-start;padding:92px var(--pad) 22px}
   .detail.fit .dleft{display:flex;flex-direction:column;align-items:flex-start;max-width:760px;max-height:100%}
   .detail.fit .dleft > *{flex:none;max-width:100%}
   .detail.fit .logo{max-height:min(16vh,165px);max-width:min(520px,100%);margin-bottom:16px}
@@ -652,9 +648,9 @@ html.movies-dark #ambient{display:none!important}
   .detail.fit .versions{margin-top:16px}
   .detail.fit .review{margin-top:18px}
   .detail.fit .review-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-  .detail.fit .fileinfo{margin-top:16px;font-size:12.5px;line-height:1.5}
+  .detail.fit .fileinfo{flex:none;padding-block:0 14px}
   .detail.fit .cast-section{flex:none;margin:0;position:relative;z-index:2}
-  .detail.fit .cast{padding-block:10px 18px}
+  .detail.fit .cast{padding-block:10px 12px}
   .detail.fit .person .n{margin-top:8px;font-size:14px}
   .detail.fit .person .r{font-size:11px;letter-spacing:.1em}
   .detail.fit .person :is(.n,.r){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

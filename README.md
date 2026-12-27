@@ -23,8 +23,7 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 - **Movies page**: every film on a helix, newest first; filter by genre, decade, country, 4K only or Unwatched to get a grid. The choice lasts for this visit.
 - **Detail page**: on a computer it fits one screen, like Home; a long story scrolls inside its own lines.
 - **Watched**: a film counts as watched after half a minute of its last 8%, or with the check button on its page. The home page and the posters never show what was watched or how far; only a film's own page does.
-- **Other devices**: resume points, subtitle offsets, watched marks and match fixes follow the Microsoft account.
-- **Fix match**: on a film's page, paste the right IMDb link.
+- **Other devices**: resume points, subtitle offsets and watched marks follow the Microsoft account.
 - **Subtitles**: a subtitle file needs the video's file name, or the same full title and year.
 - **Versions**: several files of one film share a page; choose one there. The best picture is the default.
 - **Install as an app**: iPhone/iPad Safari, Share > Add to Home Screen. Android Chrome, menu > Install app. It opens full screen with the cat icon. The service worker caches nothing, so every release arrives immediately.
