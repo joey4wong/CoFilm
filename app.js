@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=164';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=164';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=164';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=164';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=164';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=164';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=164';
-import { applyGlass } from './lib/glass.mjs?v=164';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=164';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=164';
+import { $, esc, LS, toast } from './lib/base.mjs?v=165';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=165';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=165';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=165';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=165';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=165';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=165';
+import { applyGlass } from './lib/glass.mjs?v=165';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=165';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=165';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -455,11 +455,11 @@ function viewHome() {
       <div class="hcontent">${titleBlock(it)}${metaRow(it)}<p class="desc">${esc(it.meta?.desc || '')}</p>
         <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}PLAY</button>
         </div></div></div>`).join('');
-  return `${hero.list.length ? `<section class="hero">${slides}
+  return `<div class="home${hero.list.length ? ' fit' : ''}">${hero.list.length ? `<section class="hero">${slides}
       <div class="dots" data-hero-controls role="group" aria-label="Slideshow navigation">${hero.list.map((_, i) => `<button type="button" data-slide="${i}" class="${i === hero.idx ? 'on' : ''}" aria-current="${i === hero.idx}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
       ${row('Recently added', byAdded.slice(0, LATEST_COUNT), { latest: true })}
-    </div>`;
+    </div></div>`;
 }
 // ---------- Movies page: filters (remembered for this visit) ----------
 const MOVIE_VIEW_DEFAULT = { genre: '', decade: '', country: '', only4k: false, unwatched: false, page: 1 };

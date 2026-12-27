@@ -355,3 +355,10 @@ test('Recently added keeps the seven newest films, joined by a light that takes 
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   assert.match(css,/@keyframes day-charge/); assert.match(css,/prefers-reduced-motion:reduce\)\{\.row\.latest/);
 });
+test('home fits one screen on a computer: the row keeps its height, the big picture takes the rest',()=>{
+  const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
+  assert.match(source,/<div class="home\$\{hero\.list\.length \? ' fit' : ''\}">/);
+  assert.match(css,/@media \(min-width:821px\) and \(min-height:700px\)\{\n  \.home\.fit\{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden\}/);
+  assert.match(css,/#lgdefs\{top:0;left:0\}/);
+  assert.match(source,/latest && count > 1 && [^\n]*innerHeight \* \.29\) count\+\+;/);
+});
