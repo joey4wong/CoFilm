@@ -329,3 +329,20 @@ test('Movies: the helix is the default view, holds every film oldest first, and 
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   assert.match(css.match(/\.helix-viewport\{[^}]*\}/)[0],/touch-action:none/);
 });
+test('a film counts as added when it arrived in OneDrive, not when its file was last renamed',()=>{
+  assert.match(source,/added: Date\.parse\(v\.createdDateTime \|\| v\.lastModifiedDateTime\)/);
+});
+test('timeline days are short, carry the year only when it is not this year, and never read "Invalid Date"',()=>{
+  const {addedDay}=fnMany(['addedDay'],{Date,isNaN}),now=new Date(2026,11,27,12).getTime();
+  assert.equal(addedDay(new Date(2026,11,26,23,33).getTime(),now),'Dec 26');
+  assert.equal(addedDay(new Date(2025,0,30,9).getTime(),now),'Jan 30, 2025');
+  assert.equal(addedDay(NaN,now),''); assert.equal(addedDay(0,now),'');
+});
+test('timeline cards escape names, and show the written title only when there is no logo',()=>{
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const make=(meta,p=null)=>fnMany(['latestCard'],{esc,enc:encodeURIComponent,I:{star:'*'},quality:()=>'4K',progressOf:()=>p,title:it=>it.meta.name,addedDay:()=>'Dec 26',bgOf:()=>'b.jpg',posterOf:()=>'p.jpg',logoOf:it=>it.meta.logo||'',yearOf:()=>'2026',tmdbSize:u=>u}).latestCard({key:'movie:x|2026',added:1,files:[{name:'x.mkv'}],meta});
+  const plain=make({name:'<b>X</b>',rating:'6.9',desc:'Story'});
+  assert.ok(!plain.includes('<b>')); assert.match(plain,/class="name">/); assert.match(plain,/6\.9/); assert.match(plain,/Dec 26/); assert.match(plain,/Story/); assert.doesNotMatch(plain,/class="bar"/);
+  const logo=make({name:'X',logo:'l.png'},{t:50,d:100});
+  assert.match(logo,/class="name" hidden>/); assert.doesNotMatch(logo,/class="score"/); assert.match(logo,/width:50\.0%/);
+});

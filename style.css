@@ -601,3 +601,30 @@ html.movies-dark #ambient{display:none!important}
 .chip-short{display:none}
 @media (max-width:600px){.chip-long{display:none}.chip-short{display:inline}.movie-chip{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:360px){.movie-chip{padding:8px 2px;font-size:10.5px}}
+
+/* Recently added: the day each film arrived on a line, above a wide still with the poster in its corner. */
+.row.latest .browse-shell{--rail-card-width:clamp(300px,30vw,460px);--rail-center:.28125}
+.row.latest :is(.browse-next,.browse-prev){top:calc(48px + var(--rail-card-width) * var(--rail-center))}
+.row.latest .scroller{padding-top:0}
+.row.latest .when{display:flex;align-items:center;height:24px;margin:0 -20px 12px 0;color:var(--muted);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.latest .when i{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.72) 0 5.5px,rgba(255,255,255,.16) 6.2px)}
+.row.latest .when span{margin:0 12px 0 7px}
+.row.latest .when::after{content:"";flex:1;height:1.5px;background:rgba(255,255,255,.2)}
+.row.latest .card:last-child .when{margin-right:0}
+.row.latest .card:last-child .when::after{background:linear-gradient(90deg,rgba(255,255,255,.2),transparent)}
+.row.latest .pos{aspect-ratio:16/9;border-radius:20px;container-type:inline-size}
+.row.latest .pos::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 25%,rgba(0,0,0,.58) 66%,rgba(0,0,0,.9))}
+.row.latest .still{object-position:50% 25%}
+.row.latest .q{top:14px;left:14px}
+.row.latest .score{position:absolute;z-index:2;top:12px;right:12px;display:flex;align-items:center;gap:5px;height:28px;padding:0 11px 0 9px;border-radius:999px;background:rgba(30,30,34,.72);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.row.latest .score .star{width:16px;height:16px;fill:#f5c518;stroke:none}
+.row.latest .about{position:absolute;z-index:2;left:4.6cqw;right:4.6cqw;bottom:4.6cqw;display:flex;align-items:flex-end;gap:4cqw}
+.row.latest .about img{position:static;inset:auto}
+.row.latest .mini{flex:none;width:18cqw;height:auto;aspect-ratio:2/3;border-radius:8px;outline:1px solid rgba(255,255,255,.22);outline-offset:-1px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.row.latest .words{flex:1;min-width:0;padding-bottom:3px}
+.row.latest .mark{width:auto;height:auto;max-width:min(100%,46cqw);max-height:13cqw;object-fit:contain;object-position:0 100%;filter:drop-shadow(0 1px 5px rgba(0,0,0,.6))}
+.row.latest .name{font-size:clamp(18px,6cqw,24px);font-weight:600;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.row.latest .name[hidden]{display:none}
+.row.latest .line{margin-top:6px;font-size:14px;line-height:1.35;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.latest .bar{position:relative;left:auto;right:auto;bottom:auto;height:3px;margin-top:8px}
+@media (max-width:600px){.row.latest .scroller{width:calc(100% + var(--pad));margin-right:calc(-1 * var(--pad));flex:none;padding-right:var(--pad)}}
