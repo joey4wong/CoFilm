@@ -626,7 +626,10 @@ html.movies-dark #ambient{display:none!important}
 /* On a computer the ratings and the review always share one line: it may run wider than the text column, up to the page margin. */
 @media (min-width:821px){.detail .dtop .dleft > .rates{flex-wrap:nowrap;width:max-content;max-width:calc(100vw - 2*var(--pad))}}
 .rate.review{flex:0 1 auto;min-width:0;gap:7px}
-.rate.review img{flex:none;width:24px;height:auto}
+.rate.review img{flex:none;width:24px;height:auto;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+/* The review is wide: growing all of it on hover ran into the Douban score, so only the thumb grows. */
+.rate.review:hover{transform:none}
+.rate.review:hover img{transform:scale(1.12)}
 .rate.review span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .review-stars{display:inline-flex;flex:none;gap:2px}
 .review-stars svg{width:15px;height:15px}
