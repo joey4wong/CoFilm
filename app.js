@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=168';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=168';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=168';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=168';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=168';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=168';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=168';
-import { applyGlass } from './lib/glass.mjs?v=168';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=168';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=168';
+import { $, esc, LS, toast } from './lib/base.mjs?v=169';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=169';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=169';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=169';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=169';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=169';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=169';
+import { applyGlass } from './lib/glass.mjs?v=169';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=169';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=169';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -355,13 +355,15 @@ const I = {
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   restart: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
 };
-function metaRow(it) {
+// On a film's own page the ratings have a line of their own, so this one trades the star for the runtime.
+function metaRow(it, own = false) {
   const m = it.meta || {}, g = (m.genres || [])[0];
   const q = quality(it.files[0]);
   const parts = [];
-  if (m.rating) parts.push(`<span>${I.star}${esc(m.rating)}</span>`);
+  if (m.rating && !own) parts.push(`<span>${I.star}${esc(m.rating)}</span>`);
   if (yearOf(it)) parts.push(`<span>${I.cal}${esc(yearOf(it))}</span>`);
   if (g) parts.push(`<span>${esc(g)}</span>`);
+  if (own && fmtRuntime(m.runtime)) parts.push(`<span>${esc(fmtRuntime(m.runtime))}</span>`);
   if (q) parts.push(`<span class="tag">${q}</span>`);
   return `<div class="metarow">${parts.join('<span class="dot"></span>')}</div>`;
 }
@@ -744,10 +746,6 @@ function viewDetail(key) {
   if (!it) return '<div class="page"><p class="empty">Title not found.</p></div>';
   const m = it.meta || {}, f = playFile(it), pr = resumeAt(it), resume = !!pr, seen = isSeen(it);
   setAmbient(bgOf(it));
-  const infos = [
-    ['Type', 'Film'], ['Released', m.year || it.parsed.year], ['Runtime', fmtRuntime(m.runtime)], ['Genres', (m.genres || []).join(', ')],
-    ['Ratings', '__RATINGS__'], ['Director', (m.director || []).join(', ')], ['Cast', (m.cast || []).slice(0, 4).join(', ')], ['Country', m.country],
-  ].filter(x => x[1]);
   const cr = creditsOf(it);
   const people = cr && (cr.cast.length || cr.crew.length)
     ? [...cr.crew, ...cr.cast]
@@ -775,7 +773,7 @@ function viewDetail(key) {
   }
   const subsTxt = f.subs.length ? 'Subtitles: ' + f.subs.map(s => s.name.split('.').pop().toUpperCase()).join('/') : '';
   return `<div class="detail">${artBg(it)}
-    <div class="dtop"><div class="dleft">${titleBlock(it)}${metaRow(it)}
+    <div class="dtop"><div class="dleft">${titleBlock(it)}${metaRow(it, true)}${ratingsHtml(it)}
       <p class="desc">${esc(m.desc || 'No details found for this title. Use Fix match below to choose the right film.')}</p>
       <div class="hbtns">
         <button class="pill" data-play="${esc(f.id)}">${I.play}${resume ? 'RESUME ' + fmtTime(pr.t) : 'PLAY'}</button>
@@ -785,8 +783,7 @@ function viewDetail(key) {
       </div>
       ${it.files.length > 1 ? `<div class="versions" role="group" aria-label="Version">${it.files.map(x => `<button type="button" class="version${x === f ? ' on' : ''}" data-version="${esc(x.id)}" aria-pressed="${x === f}" title="${esc(x.name)}">${esc([heightLabel(videoHeight(x)), fmtSize(x.size)].filter(Boolean).join(' · '))}</button>`).join('')}</div>` : ''}
       <div class="fileinfo">${esc(f.name)}<br>${[fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).concat('<button type="button" class="fixlink" data-fix>Fix match</button>').join(' · ')}</div>
-    </div>
-    <div class="infobox lg"><dl>${infos.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === '__RATINGS__' ? ratingsHtml(it) : esc(v)}</dd>`).join('')}</dl></div></div>
+    </div></div>
     ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${esc(p.n + (p.r ? ', ' + p.r : ''))}">${inner}</a>` : `<div class="person">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
     ${peopleRows.map(r => row(r.name, r.list, { advance: true, key: r.key })).join('')}
     <div style="height:40px"></div></div>`;

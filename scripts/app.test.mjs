@@ -368,3 +368,10 @@ test('a film page has no same-genre row, only the director and cast rows',()=>{
 test('Fix match ends the line with the file facts',()=>{
   assert.match(source,/\.map\(esc\)\.concat\('<button type="button" class="fixlink" data-fix>Fix match<\/button>'\)\.join\(' · '\)/);
 });
+test('a film page: year, genre, runtime and 4K on one line, the three ratings below, no info panel',()=>{
+  const {metaRow}=fnMany(['metaRow'],{esc:String,I:{star:'STAR',cal:''},quality:()=>'4K',yearOf:()=>'2026',fmtRuntime:r=>r?'2h 21m':''});
+  const it={meta:{rating:'7.7',genres:['Thriller'],runtime:'141'},files:[{}]},text=h=>h.replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
+  assert.equal(text(metaRow(it,true)),'|2026|Thriller|2h 21m|4K|'); assert.match(metaRow(it),/STAR7\.7/); assert.doesNotMatch(metaRow(it),/2h 21m/);
+  assert.equal(text(metaRow({meta:{},files:[{}]},true)),'|2026|4K|');
+  assert.match(source,/metaRow\(it, true\)\}\$\{ratingsHtml\(it\)\}/); assert.doesNotMatch(source,/infobox/);
+});
