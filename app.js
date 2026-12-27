@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=171';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=171';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=171';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=171';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=171';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=171';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=171';
-import { applyGlass } from './lib/glass.mjs?v=171';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=171';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=171';
+import { $, esc, LS, toast } from './lib/base.mjs?v=172';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=172';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=172';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=172';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=172';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=172';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=172';
+import { applyGlass } from './lib/glass.mjs?v=172';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=172';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=172';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -712,12 +712,16 @@ function ratingsHtml(it) {
   return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', isNaN(rtPct) || rtPct >= 60 ? ICON.fresh : ICON.rotten, 'Rotten Tomatoes (critics)', r.rt?.v || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}</div>`;
 }
 
-// The film's review on RogerEbert.com (found by the ratings job): who wrote it, the site's one-line summary, and a link to read it there.
+// The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four.
+const STAR = 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4L2.8 9.5l6.4-.9z', HALF_STAR = 'M12 2.8v14.6l-5.7 3 1.1-6.4L2.8 9.5l6.4-.9z';
+function starsHtml(n) {
+  if (typeof n !== 'number' || !(n >= 0 && n <= 4)) return '';
+  const star = i => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="${STAR}"/>${n >= i ? `<path class="fill" d="${STAR}"/>` : n >= i - .5 ? `<path class="fill" d="${HALF_STAR}"/>` : ''}</svg>`;
+  return `<span class="review-stars" role="img" aria-label="${n} out of 4 stars">${[1, 2, 3, 4].map(star).join('')}</span>`;
+}
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  const ebert = r.by === 'Roger Ebert', by = r.by || 'RogerEbert.com';
-  const where = [r.great ? 'Great Movies' : r.by && !ebert ? 'RogerEbert.com' : 'Review', r.d ? r.d.slice(0, 4) : ''].filter(Boolean).join(' \u00b7 ');
-  return `<a class="review${ebert ? ' ebert' : ''}" href="${esc(r.u)}" target="_blank" rel="noopener"><span class="review-head"><b>${esc(by)}</b><i>${esc(where)}</i></span>${r.s ? `<span class="review-text">${esc(r.s)}</span>` : ''}<span class="review-more">Read the full review<span aria-hidden="true"> \u2197</span></span></a>`;
+  return `<a class="review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg" alt="RogerEbert.com" width="44" height="40"><span><span class="review-title">${esc(r.h || title(it))}</span>${starsHtml(r.n)}</span></a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------

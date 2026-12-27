@@ -1,8 +1,8 @@
 // Finds each film's review on RogerEbert.com. The site refuses automated page requests, so its pages are never fetched:
-// links come from the Internet Archive's public list of addresses, and critic, date and summary from the site's own RSS feed.
-// Only the link and those three facts are kept, never the review text.
+// links come from the Internet Archive's public list of addresses, critic, date and headline from the site's own RSS feeds,
+// and the stars from the film's Wikipedia article. Only those facts are kept, never the review text.
 /** Raise this when the matching rules change: every film is then looked up once more, so an old wrong match does not stay. */
-export const RULES = 2;
+export const RULES = 3;
 const BASE = 'https://www.rogerebert.com/reviews/';
 export const FEED_URL = 'https://www.rogerebert.com/reviews/feed';
 export const INDEX_URL = 'https://web.archive.org/cdx/search/cdx?url=rogerebert.com/reviews/*&fl=urlkey&filter=statuscode:200&filter=mimetype:text/html&collapse=urlkey';
@@ -20,14 +20,14 @@ export function parseIndex(text) {
 const decode = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '')
   .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
   .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-/** { slug: { by, d, s } } from the RSS feed: critic, date, and the site's one-line summary. */
+/** { slug: { by, d, h } } from the RSS feed: critic, date and headline. */
 export function parseFeed(xml) {
   const out = {};
   for (const [, item] of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const tag = t => decode((item.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`)) || [])[1] || '');
     const slug = (tag('link').match(/^https:\/\/www\.rogerebert\.com\/reviews\/([a-z0-9-]+)\/?$/) || [])[1];
     const date = new Date(tag('pubDate'));
-    if (slug) out[slug] = { by: tag('dc:creator'), d: isNaN(date) ? '' : date.toISOString().slice(0, 10), s: tag('description').slice(0, 300) };
+    if (slug) out[slug] = { by: tag('dc:creator'), d: isNaN(date) ? '' : date.toISOString().slice(0, 10), h: tag('title').slice(0, 200) };
   }
   return out;
 }
@@ -37,7 +37,7 @@ const PLAIN = new Set(['movie', 'film', 'review', 'tv', 'netflix', 'a24', 'dc', 
  * The slug of this film's review, or null. Addresses look like secretary-2002, great-movie-ikiru-1952 or, since about 2018,
  * the-odyssey-christopher-nolan-matt-damon-film-review-2026. The year is the American release, so it may trail the film's.
  * Words after the title must be plain ones or name someone who made the film; otherwise it is another film ("hope-springs-2012").
- * `film.aliases` are weaker proof (a French film sold as "The House" is not the other "The House"): they always need a name.
+ * `film.aliases` are weaker proof (a French film sold as "The House" is not the other "The House"): they need a name too, except for his few hundred "Great Movies" essays ("Mulholland Dr.").
  * `people` is only called when a name is needed.
  */
 export async function findReview(film, slugs, people = async () => []) {
@@ -50,7 +50,7 @@ export async function findReview(film, slugs, people = async () => []) {
       if (!body.startsWith(t + '-')) continue;
       const m = /^(?:(.*)-)?(\d{4})$/.exec(body.slice(t.length + 1)); if (!m) continue;
       const late = Number(m[2]) - year; if (late < -1 || late > 2) continue;
-      hits.push({ slug, great, late: Math.abs(late), weak: !own.has(t), extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
+      hits.push({ slug, great, late: Math.abs(late), weak: !great && !own.has(t), extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
     }
   }
   if (hits.some(h => h.weak || h.extra.length)) {
@@ -65,7 +65,7 @@ export async function findReview(film, slugs, people = async () => []) {
 export function reviewRecord(slug, fromFeed, now = Date.now()) {
   if (!slug) return { t: now, r: RULES };
   const year = Number(slug.slice(-4)), by = fromFeed?.by || (slug.startsWith('great-movie-') || !(year > 2005) ? 'Roger Ebert' : '');
-  return { t: now, r: RULES, u: BASE + slug, ...(by && { by }), ...(fromFeed?.d && { d: fromFeed.d }), ...(fromFeed?.s && { s: fromFeed.s }), ...(slug.startsWith('great-movie-') && { great: 1 }) };
+  return { t: now, r: RULES, u: BASE + slug, ...(by && { by }), ...(fromFeed?.d && { d: fromFeed.d }), ...(fromFeed?.h && { h: fromFeed.h }) };
 }
 /** Look again for a missing review: daily while a film is new, monthly after that. A found one stays. */
 export function reviewDue(rec, year, now = Date.now()) {
@@ -73,3 +73,43 @@ export function reviewDue(rec, year, now = Date.now()) {
   if (rec.u) return false;
   return now - rec.t >= (!year || new Date(now).getFullYear() - year <= 1 ? 23 : 24 * 30) * 36e5;
 }
+
+// ---- headline and stars ----
+/** Every review has a small RSS feed for its comments, titled "Comments on: <the review's headline>". */
+export const headlineUrl = u => u + '/feed/';
+export function parseHeadline(xml) {
+  const m = /<channel>\s*<title>([\s\S]*?)<\/title>/.exec(String(xml)), t = m ? decode(m[1]) : '';
+  return /^Comments on: ./.test(t) ? t.slice(13, 213) : '';
+}
+const WORDS = { zero: 0, no: 0, half: .5, one: 1, two: 2, three: 3, four: 4 };
+const NUM = "((?:zero|one|two|three|four)(?:[- ]and[- ](?:a|one)[- ]half)?|(?:one[- ]|a[- ])?half(?: a)?|\\d(?:\\.\\d)?(?:[+ ]?(?:\u00bd|1[\u2044/]2))?)";
+const value = s => {
+  const t = s.toLowerCase().replace(/-/g, ' ');
+  if (/^(one |a )?half/.test(t)) return .5;
+  const word = /^[a-z]+/.exec(t)?.[0], half = /half|\u00bd|1[\u2044/]2/.test(t) ? .5 : 0;
+  return (word ? WORDS[word] : parseFloat(t)) + half;
+};
+/**
+ * The review's stars (0 to 4, in halves) as the film's Wikipedia article reports them, or null. Only a part of a sentence that
+ * names this critic or site and holds exactly one rating counts, so another paper's stars are never taken. `ebert`: he wrote the review.
+ */
+export function parseStars(text, ebert) {
+  const who = ebert ? /\bEbert\b/ : /\bRogerEbert\.com\b/, found = new Set();
+  const plain = String(text).replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, q => /[.!?].$/.test(q) ? '"."' : '""');   // a quote may hold anything; only the end of its sentence matters
+  for (const part of plain.split(/\n|(?<=[.!?]"*)\s+(?=[A-Z"])|;|,? (?:while|whereas|but|although) /)) {
+    if (!who.test(part) || /out of (?:a possible )?(?:five|ten|5|10)\b|\/(?:5|10)\b/i.test(part)) continue;
+    const hits = new Set();
+    for (const re of [`\\b${NUM}(?:[- ]stars?)? out of (?:a possible )?(?:four|4)\\b`, `\\b${NUM}\\/4\\b`, `\\b${NUM}-stars?\\b`, `\\b(?:gave|gives|giving|awarded|awarding|rated|assigned)\\b(?:(?! the ${NUM} stars| out of )[^,"]){0,60}? ${NUM} stars?\\b`])
+      for (const m of part.matchAll(new RegExp(re, 'gi'))) hits.add(value(m.slice(1).filter(Boolean).pop()));
+    if (hits.size === 1) found.add([...hits][0]);
+  }
+  const [n] = found;
+  return found.size === 1 && n >= 0 && n <= 4 && n * 2 % 1 === 0 ? n : null;
+}
+/** A review whose headline or stars are still unknown is asked about again: daily while the film is new or the headline is missing, else monthly. */
+export function detailsDue(rec, year, now = Date.now()) {
+  if (!rec?.u || rec.h && typeof rec.n === 'number') return false;
+  return !rec.x || now - rec.x >= (!rec.h || !year || new Date(now).getFullYear() - year <= 1 ? 23 : 24 * 30) * 36e5;
+}
+/** The same review looked up again keeps what is already known about it. */
+export const keepDetails = (rec, old) => rec.u && rec.u === old?.u ? { ...rec, ...(!rec.h && old.h && { h: old.h }), ...(typeof old.n === 'number' && { n: old.n }), ...(old.x && { x: old.x }) } : rec;

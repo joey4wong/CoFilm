@@ -4,7 +4,7 @@
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
-import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, reviewRecord, reviewDue } from './reviews.mjs';
+import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
 import { VIDEO_EXT, SUB_EXT, parseName, keyOf, searchTmdb } from '../lib/catalog.mjs';
@@ -119,7 +119,7 @@ async function addReviews() {
     const fresh = parseFeed(await (await get(FEED_URL, { headers: HONEST })).text());
     if (Object.keys(fresh).length) { Object.assign(feed, fresh); await graph.writeApp('reviews.json', { v: 1, t: Date.now(), items: feed }, kept?.etag); }
   } catch (e) { console.warn('review feed', e.message); }
-  const recordOf = id => items[id] || prev[id], put = (id, eb) => { items[id] = { ...recordOf(id), eb }; };
+  const recordOf = id => items[id] || prev[id], put = (id, eb) => { items[id] = { ...recordOf(id), eb: keepDetails(eb, recordOf(id)?.eb) }; };
   const due = [];
   for (const f of films.values()) {
     const rec = recordOf(f.id), eb = rec?.eb; if (!rec) continue;
@@ -142,6 +142,31 @@ async function addReviews() {
     for (const id of missing) { const slug = slugs.has(known[id]) ? known[id] : null; put(id, reviewRecord(slug, feed[slug])); }
   }
   console.log(`reviews: ${due.length} looked up, ${due.filter(f => items[f.id]?.eb?.u).length} found`);
+}
+
+// The review's headline (its own small feed) and stars (the film's Wikipedia article), once per review.
+async function addReviewDetails() {
+  const recordOf = id => items[id] || prev[id], due = [...films.values()].filter(f => detailsDue(recordOf(f.id)?.eb, f.year));
+  if (!due.length) return;
+  const q = `SELECT ?imdb ?a WHERE { VALUES ?imdb { ${due.map(f => `"${f.id}"`).join(' ')} } ?f wdt:P345 ?imdb. ?a schema:about ?f; schema:isPartOf <https://en.wikipedia.org/> }`;
+  const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json();
+  const article = Object.fromEntries(j.results.bindings.map(b => [b.imdb.value, decodeURIComponent(b.a.value.split('/wiki/')[1])]));
+  for (const f of due) {
+    const rec = recordOf(f.id), eb = { ...rec.eb };
+    try { eb.h ||= parseHeadline(await (await get(headlineUrl(eb.u), { headers: HONEST })).text()); } catch (e) { console.warn('review headline', e.message); }
+    if (!eb.h) delete eb.h;
+    try {
+      if (typeof eb.n !== 'number' && article[f.id]) {
+        const w = await (await get('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&titles=' + encodeURIComponent(article[f.id]), { headers: HONEST })).json();
+        const n = parseStars(w.query?.pages?.[0]?.extract || '', eb.by === 'Roger Ebert'); if (n !== null) eb.n = n;
+      }
+      eb.x = Date.now();
+    } catch (e) { console.warn('review stars', e.message); }
+    items[f.id] = { ...rec, eb };
+    await sleep(1000);
+  }
+  const got = due.map(f => items[f.id].eb);
+  console.log(`review details: ${due.length} looked up, ${got.filter(e => e.h).length} headlines, ${got.filter(e => typeof e.n === 'number').length} with stars`);
 }
 
 // ---- run ----
@@ -177,6 +202,7 @@ for (const t of matched) {
   await sleep(1500);
 }
 try { await addReviews(); } catch (e) { console.warn('reviews', e.message); }   // never costs the scores
+try { await addReviewDetails(); } catch (e) { console.warn('review details', e.message); }
 if (Object.keys(items).length) {
   let saved = null;
   for (let i = 0; i < 3 && !saved; i++) {                          // films not refreshed now keep their record

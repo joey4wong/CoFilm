@@ -626,16 +626,15 @@ html.movies-dark #ambient{display:none!important}
 .dleft .rates{margin:2px 0 18px;gap:clamp(14px,1.4vw,22px)}
 
 /* ---------- Review (RogerEbert.com) ---------- */
-.review{display:block;max-width:600px;margin:24px 0 0;padding:2px 0 2px 16px;border-left:2px solid rgba(255,255,255,.28);color:rgba(255,255,255,.78);text-decoration:none;font-size:14px;line-height:1.5;text-shadow:0 1px 8px rgba(0,0,0,.5);transition:border-color .2s,color .2s}
-.review.ebert{border-color:rgba(255,255,255,.75);color:#fff}
-.review:is(:hover,:focus-visible){border-color:#fff;color:#fff}
-.review:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4px}
-.review-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
-.review-head b{font-size:15px;font-weight:600}
-.review-head i{font-style:normal;font-size:12.5px;color:rgba(255,255,255,.7)}
-.review-text{display:block;margin-top:3px}
-.review-more{display:block;margin-top:3px;font-size:13px;font-weight:500}
-.review:hover .review-more{text-decoration:underline;text-underline-offset:3px}
+.review{display:flex;align-items:center;gap:14px;width:fit-content;max-width:600px;margin:24px 0 0;color:#fff;text-decoration:none;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.review:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:6px;border-radius:4px}
+.review img{flex:none;width:44px;height:auto}
+.review-title{display:block;font-size:17px;font-weight:600;line-height:1.35;text-decoration:underline;text-decoration-color:rgba(255,255,255,.4);text-decoration-thickness:1px;text-underline-offset:4px;transition:text-decoration-color .2s}
+.review:hover .review-title{text-decoration-color:#fff}
+.review-stars{display:flex;gap:3px;margin-top:6px}
+.review-stars svg{width:19px;height:19px}
+.review-stars path{fill:none;stroke:#c9ab78;stroke-width:1.6;stroke-linejoin:round}
+.review-stars .fill{fill:#c9ab78}
 
 /* A film's page on a computer: everything on one screen, like Home. Cast takes the height it needs along the bottom, the text
    stands on it. A long story scrolls inside its own few lines (faded at the cut) instead of making the page taller. */
@@ -652,7 +651,7 @@ html.movies-dark #ambient{display:none!important}
   .detail.fit .desc{flex:0 1 auto;min-height:3.3em;margin-bottom:20px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
   .detail.fit .versions{margin-top:16px}
   .detail.fit .review{margin-top:18px}
-  .detail.fit .review-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .detail.fit .review-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   .detail.fit .fileinfo{margin-top:16px;font-size:12.5px;line-height:1.5}
   .detail.fit .cast-section{flex:none;margin:0;position:relative;z-index:2}
   .detail.fit .cast{padding-block:10px 18px}
