@@ -582,7 +582,7 @@ html.movies-dark #ambient{display:none!important}
 .version{padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.22);color:rgba(255,255,255,.82);font:inherit;font-size:13px;cursor:pointer}
 .version.on{background:rgba(255,255,255,.92);border-color:transparent;color:#14161b;font-weight:600}
 .versions + .fileinfo{margin-top:12px}
-.fixlink{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fixlink{padding:4px 0;margin:-4px 0;white-space:nowrap;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .fixlink:hover{color:#fff}
 :is(.version,.fixlink):focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:3px}
 #fixFile{word-break:break-all}

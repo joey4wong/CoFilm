@@ -365,3 +365,6 @@ test('home fits one screen on a computer: the row keeps its height, the big pict
 test('a film page has no same-genre row, only the director and cast rows',()=>{
   assert.doesNotMatch(source,/More like this|primaryGenre/); assert.match(source,/\['director', 'More from', 2\], \['cast', 'More with', 2\]/);
 });
+test('Fix match ends the line with the file facts',()=>{
+  assert.match(source,/\.map\(esc\)\.concat\('<button type="button" class="fixlink" data-fix>Fix match<\/button>'\)\.join\(' · '\)/);
+});
