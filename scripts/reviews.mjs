@@ -1,6 +1,8 @@
 // Finds each film's review on RogerEbert.com. The site refuses automated page requests, so its pages are never fetched:
 // links come from the Internet Archive's public list of addresses, and critic, date and summary from the site's own RSS feed.
 // Only the link and those three facts are kept, never the review text.
+/** Raise this when the matching rules change: every film is then looked up once more, so an old wrong match does not stay. */
+export const RULES = 2;
 const BASE = 'https://www.rogerebert.com/reviews/';
 export const FEED_URL = 'https://www.rogerebert.com/reviews/feed';
 export const INDEX_URL = 'https://web.archive.org/cdx/search/cdx?url=rogerebert.com/reviews/*&fl=urlkey&filter=statuscode:200&filter=mimetype:text/html&collapse=urlkey';
@@ -35,10 +37,11 @@ const PLAIN = new Set(['movie', 'film', 'review', 'tv', 'netflix', 'a24', 'dc', 
  * The slug of this film's review, or null. Addresses look like secretary-2002, great-movie-ikiru-1952 or, since about 2018,
  * the-odyssey-christopher-nolan-matt-damon-film-review-2026. The year is the American release, so it may trail the film's.
  * Words after the title must be plain ones or name someone who made the film; otherwise it is another film ("hope-springs-2012").
- * `people` is only called when such words need checking.
+ * `film.aliases` are weaker proof (a French film sold as "The House" is not the other "The House"): they always need a name.
+ * `people` is only called when a name is needed.
  */
 export async function findReview(film, slugs, people = async () => []) {
-  const titles = [...new Set([film.title, film.orig, ...(film.aliases || [])].map(slugOf).filter(s => /[a-z0-9]/.test(s)))], year = Number(film.year);
+  const clean = list => list.map(slugOf).filter(Boolean), own = new Set(clean([film.title, film.orig, film.tmdb])), titles = new Set([...own, ...clean(film.aliases || [])]), year = Number(film.year);
   if (!year) return null;
   const hits = [];
   for (const slug of slugs) {
@@ -47,26 +50,26 @@ export async function findReview(film, slugs, people = async () => []) {
       if (!body.startsWith(t + '-')) continue;
       const m = /^(?:(.*)-)?(\d{4})$/.exec(body.slice(t.length + 1)); if (!m) continue;
       const late = Number(m[2]) - year; if (late < -1 || late > 2) continue;
-      hits.push({ slug, great, late: Math.abs(late), extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
+      hits.push({ slug, great, late: Math.abs(late), weak: !own.has(t), extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
     }
   }
-  if (hits.some(h => h.extra.length)) {
+  if (hits.some(h => h.weak || h.extra.length)) {
     const names = new Set((await people()).flatMap(n => slugOf(n).split('-')).filter(w => w.length > 1));
     for (const h of hits) h.named = h.extra.filter(w => names.has(w)).length;
   }
   // His "Great Movies" essay first, then an address naming the film's people, then the closest year.
-  const ok = hits.filter(h => !h.extra.length || h.named).sort((a, b) => b.great - a.great || a.late - b.late || (b.named || 0) - (a.named || 0) || a.slug.length - b.slug.length);
+  const ok = hits.filter(h => h.named || !h.weak && !h.extra.length).sort((a, b) => b.great - a.great || a.late - b.late || (b.named || 0) - (a.named || 0) || a.slug.length - b.slug.length);
   return ok[0]?.slug || null;
 }
-/** What the film page shows. Without the feed's credit, only reviews up to 2005 and Great Movies essays are taken to be Ebert's own. */
+/** What the film page shows. Without the feed's credit, only reviews up to 2005 (or with no year in the address, an old import) and Great Movies essays are taken to be Ebert's own. */
 export function reviewRecord(slug, fromFeed, now = Date.now()) {
-  if (!slug) return { t: now };
-  const year = Number(slug.slice(-4)), by = fromFeed?.by || (slug.startsWith('great-movie-') || year <= 2005 ? 'Roger Ebert' : '');
-  return { t: now, u: BASE + slug, ...(by && { by }), ...(fromFeed?.d && { d: fromFeed.d }), ...(fromFeed?.s && { s: fromFeed.s }), ...(slug.startsWith('great-movie-') && { great: 1 }) };
+  if (!slug) return { t: now, r: RULES };
+  const year = Number(slug.slice(-4)), by = fromFeed?.by || (slug.startsWith('great-movie-') || !(year > 2005) ? 'Roger Ebert' : '');
+  return { t: now, r: RULES, u: BASE + slug, ...(by && { by }), ...(fromFeed?.d && { d: fromFeed.d }), ...(fromFeed?.s && { s: fromFeed.s }), ...(slug.startsWith('great-movie-') && { great: 1 }) };
 }
 /** Look again for a missing review: daily while a film is new, monthly after that. A found one stays. */
 export function reviewDue(rec, year, now = Date.now()) {
-  if (!rec?.t) return true;
+  if (!rec?.t || rec.r !== RULES) return true;
   if (rec.u) return false;
   return now - rec.t >= (!year || new Date(now).getFullYear() - year <= 1 ? 23 : 24 * 30) * 36e5;
 }

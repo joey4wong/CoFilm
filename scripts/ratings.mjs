@@ -123,7 +123,7 @@ async function addReviews() {
   const due = [];
   for (const f of films.values()) {
     const rec = recordOf(f.id), eb = rec?.eb; if (!rec) continue;
-    const said = eb?.u && !eb.d ? feed[eb.u.split('/').pop()] : null;
+    const said = eb?.u && !eb.d && !reviewDue(eb, f.year) ? feed[eb.u.split('/').pop()] : null;
     if (said) put(f.id, reviewRecord(eb.u.split('/').pop(), said)); else if (reviewDue(eb, f.year)) due.push(f);
   }
   if (!due.length) return;
@@ -132,9 +132,9 @@ async function addReviews() {
   for (const f of due) try {
     const id = (await tm(`/find/${f.id}?external_source=imdb_id`)).movie_results?.[0]?.id;
     const d = id ? await tm(`/movie/${id}?append_to_response=credits,alternative_titles`) : {};
-    const aliases = [d.title, d.original_title, ...(d.alternative_titles?.titles || []).filter(x => ['US', 'GB', 'CA'].includes(x.iso_3166_1)).map(x => x.title)];
+    const aliases = (d.alternative_titles?.titles || []).filter(x => ['US', 'GB', 'CA'].includes(x.iso_3166_1)).map(x => x.title);
     const people = async () => [...(d.credits?.cast || []), ...(d.credits?.crew || [])].map(p => p.name);
-    const slug = await findReview({ title: f.title, orig: f.orig, year: f.year, aliases }, slugs, people);
+    const slug = await findReview({ title: f.title, orig: f.orig, tmdb: d.title, year: f.year, aliases }, slugs, people);
     if (slug) put(f.id, reviewRecord(slug, feed[slug])); else missing.push(f.id);
   } catch (e) { console.warn('review', e.message); }
   if (index && missing.length) {                                    // without the full list, "not found" proves nothing: ask again next run
