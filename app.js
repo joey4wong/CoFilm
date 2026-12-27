@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=165';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=165';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=165';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=165';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=165';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=165';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=165';
-import { applyGlass } from './lib/glass.mjs?v=165';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=165';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=165';
+import { $, esc, LS, toast } from './lib/base.mjs?v=166';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=166';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=166';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=166';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=166';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=166';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=166';
+import { applyGlass } from './lib/glass.mjs?v=166';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=166';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=166';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -397,7 +397,7 @@ function latestCard(it, i = 0) {
   return `<a class="card" href="#/t/${enc(it.key)}" aria-label="${esc(name + (day ? ', added ' + day : ''))}">
     <div class="when" style="--turn:${i % 3}"><i></i><span>${esc(day)}</span><b></b></div>
     <div class="pos">${bg ? `<img class="still" loading="lazy" src="${esc(bg)}" alt="" data-fb="${esc(f.thumb || '')}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
-      ${q ? `<span class="q">${q}</span>` : ''}${m.rating ? `<span class="score">${I.star}${esc(m.rating)}</span>` : ''}
+      ${q ? `<span class="q">${q}</span>` : ''}
       <div class="about">${poster ? `<img class="mini" loading="lazy" src="${esc(poster)}" alt="" onerror="window.cofilmPosterFailed?.(this);this.remove()">` : ''}
         <div class="words">${logo ? `<img class="mark" loading="lazy" src="${esc(logo)}" alt="" onload="if(this.naturalHeight>this.naturalWidth)this.onerror()" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<div class="name"${logo ? ' hidden' : ''}>${esc(name)}</div>
           ${line ? `<div class="line">${esc(line)}</div>` : ''}</div></div></div></a>`;

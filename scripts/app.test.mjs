@@ -342,9 +342,9 @@ test('timeline cards escape names, and show the written title only when there is
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const make=meta=>fnMany(['latestCard'],{esc,enc:encodeURIComponent,I:{star:'*'},quality:()=>'4K',title:it=>it.meta.name,addedDay:()=>'Dec 26',bgOf:()=>'b.jpg',posterOf:()=>'p.jpg',logoOf:it=>it.meta.logo||'',yearOf:()=>'2026',tmdbSize:u=>u}).latestCard({key:'movie:x|2026',added:1,files:[{name:'x.mkv'}],meta});
   const plain=make({name:'<b>X</b>',rating:'6.9',desc:'Story'});
-  assert.ok(!plain.includes('<b>X')); assert.ok(plain.includes('&#60;b&#62;X')); assert.match(plain,/class="name">/); assert.match(plain,/6\.9/); assert.match(plain,/Dec 26/); assert.match(plain,/Story/);
+  assert.ok(!plain.includes('<b>X')); assert.ok(plain.includes('&#60;b&#62;X')); assert.match(plain,/class="name">/); assert.doesNotMatch(plain,/6\.9|class="score"/); assert.match(plain,/Dec 26/); assert.match(plain,/Story/);
   const logo=make({name:'X',logo:'l.png'});
-  assert.match(logo,/class="name" hidden>/); assert.doesNotMatch(logo,/class="score"/);
+  assert.match(logo,/class="name" hidden>/);
 });
 test('the home page and the posters never reveal what was watched',()=>{
   for(const name of ['viewHome','latestCard','card','row']){const s=source.indexOf('function '+name+'('),body=source.slice(s,source.indexOf('\n}\n',s));assert.ok(s>=0);assert.doesNotMatch(body,/progressOf|resumeAt|posOf|isSeen|RESUME|Continue watching/,name);}

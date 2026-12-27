@@ -614,8 +614,6 @@ html.movies-dark #ambient{display:none!important}
 .row.latest .pos::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 25%,rgba(0,0,0,.58) 66%,rgba(0,0,0,.9))}
 .row.latest .still{object-position:50% 25%}
 .row.latest .q{top:14px;left:14px}
-.row.latest .score{position:absolute;z-index:2;top:12px;right:12px;display:flex;align-items:center;gap:5px;height:28px;padding:0 11px 0 9px;border-radius:999px;background:rgba(30,30,34,.72);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.row.latest .score .star{width:16px;height:16px;fill:#f5c518;stroke:none}
 .row.latest .about{position:absolute;z-index:2;left:4.6cqw;right:4.6cqw;bottom:4.6cqw;display:flex;align-items:flex-end;gap:4cqw}
 .row.latest .about img{position:static;inset:auto}
 .row.latest .mini{flex:none;width:18cqw;height:auto;aspect-ratio:2/3;border-radius:8px;outline:1px solid rgba(255,255,255,.22);outline-offset:-1px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
