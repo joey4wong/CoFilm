@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=166';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=166';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=166';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=166';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=166';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=166';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=166';
-import { applyGlass } from './lib/glass.mjs?v=166';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=166';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=166';
+import { $, esc, LS, toast } from './lib/base.mjs?v=167';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=167';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=167';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=167';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=167';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=167';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=167';
+import { applyGlass } from './lib/glass.mjs?v=167';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=167';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=167';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -405,8 +405,8 @@ function latestCard(it, i = 0) {
 function row(name, list, opts = {}) {
   if (!list.length) return '';
   if (opts.advance) {
-    const key = opts.key || 'similar', railId = 'related-' + key.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    return `<section class="row recommend-section" data-row-key="${esc(key)}" data-primary-genre="${esc(opts.genre || '')}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
+    const key = opts.key, railId = 'related-' + key.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return `<section class="row recommend-section" data-row-key="${esc(key)}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
   }
   const railId = 'home-row-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return `<section class="row browse-section ${opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map((it, i) => opts.latest ? latestCard(it, i) : card(it)).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
@@ -752,15 +752,6 @@ function viewDetail(key) {
   const people = cr && (cr.cast.length || cr.crew.length)
     ? [...cr.crew, ...cr.cast]
     : [...(m.director || []).map(n => ({ n, r: 'Director' })), ...(m.cast || []).map(n => ({ n, r: '' }))];
-  const primaryGenre = (m.genres || [])[0];
-  const similar = primaryGenre ? state.items
-    .filter(x => x !== it && (!m.id || x.meta?.id !== m.id) && (x.meta?.genres || [])[0] === primaryGenre)
-    .map(x => {
-      const shared = x.meta.genres.filter(g => m.genres.includes(g)).length;
-      return { x, shared, overlap: shared / new Set([...m.genres, ...x.meta.genres]).size };
-    })
-    .sort((a, b) => b.shared - a.shared || b.overlap - a.overlap || (parseFloat(b.x.meta.rating) || 0) - (parseFloat(a.x.meta.rating) || 0) || b.x.added - a.x.added)
-    .slice(0, 10).map(o => o.x) : [];
   const face = p => p.p
     ? `<img class="face" loading="lazy" decoding="async" src="${TMDB_IMG}${esc(p.p)}" alt="${esc(p.n)}">`
     : castPlaceholder(p.n);
@@ -798,7 +789,6 @@ function viewDetail(key) {
     <div class="infobox lg"><dl>${infos.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === '__RATINGS__' ? ratingsHtml(it) : esc(v)}</dd>`).join('')}</dl></div></div>
     ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${esc(p.n + (p.r ? ', ' + p.r : ''))}">${inner}</a>` : `<div class="person">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
     ${peopleRows.map(r => row(r.name, r.list, { advance: true, key: r.key })).join('')}
-    ${row('More like this', similar, { advance: true, genre: primaryGenre, key: 'similar' })}
     <div style="height:40px"></div></div>`;
 }
 

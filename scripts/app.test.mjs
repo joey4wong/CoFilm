@@ -362,3 +362,6 @@ test('home fits one screen on a computer: the row keeps its height, the big pict
   assert.match(css,/#lgdefs\{top:0;left:0\}/);
   assert.match(source,/latest && count > 1 && [^\n]*innerHeight \* \.29\) count\+\+;/);
 });
+test('a film page has no same-genre row, only the director and cast rows',()=>{
+  assert.doesNotMatch(source,/More like this|primaryGenre/); assert.match(source,/\['director', 'More from', 2\], \['cast', 'More with', 2\]/);
+});
