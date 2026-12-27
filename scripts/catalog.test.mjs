@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchTmdb, parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, titlesWithPerson, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, subtitlesFor } from '../lib/catalog.mjs';
+import { searchTmdb, parseName, keyOf, isFreshMeta, tscore, sortMovieFacts, filterMovieFacts, decadeOf, titleSortKey, personKey, compactPerson, libraryMatches, formatDay, lifeLine, moviesFlowActive, moviePageSlice, subtitlesFor } from '../lib/catalog.mjs';
 
 test('movie filename keeps its stable progress/cache key', () => {
   const p = parseName('Konigin.der.Nacht.2017.1080p.AMZN.WEB-DL.DDP2.0.H.264.mkv');
@@ -24,7 +24,7 @@ test('4K first keeps newest first inside each group',()=>assert.deepEqual(names(
 test('unknown sort falls back to recently added and the input is not mutated',()=>{const copy=[...films];assert.deepEqual(names(sortMovieFacts(films,'nonsense')),['Bravo','An Apple','The Zebra','Delta','Alpha']);assert.deepEqual(films,copy);});
 test('filters combine: decade, any listed country, 4K only',()=>{assert.deepEqual(names(filterMovieFacts(films,{decade:2020})),['Alpha','Delta']);assert.deepEqual(names(filterMovieFacts(films,{country:'France'})),['The Zebra','Alpha']);assert.deepEqual(names(filterMovieFacts(films,{decade:'2020',only4k:true})),['Alpha']);assert.equal(filterMovieFacts(films,{}).length,5);});
 test('decades are computed from the year',()=>{assert.equal(decadeOf('1999'),1990);assert.equal(decadeOf(2020),2020);assert.equal(decadeOf(null),null);assert.equal(decadeOf('abc'),null);});
-test('same-person matching ignores accents, case and punctuation',()=>{const lib=[{n:['Zoë Kravitz']},{n:['Someone Else']},{n:['zoe  kravitz.']}];assert.equal(titlesWithPerson(lib,'ZOE KRAVITZ',x=>x.n).length,2);assert.equal(titlesWithPerson(lib,'',x=>x.n).length,0);assert.equal(personKey('Emily Atef'),'emily atef');});
+test('same-person matching ignores accents, case and punctuation',()=>{assert.equal(personKey('Zoë Kravitz'),personKey('zoe  kravitz.'));assert.notEqual(personKey('Zoë Kravitz'),personKey('Someone Else'));});
 
 test('genre filter matches any listed genre and combines with the other filters',()=>{
   const g=[F('A',2000,['France'],7,false,1,['Drama','Romance']),F('B',2001,['France'],6,true,2,['Horror']),F('C',2002,['Japan'],8,true,3,['Drama'])];

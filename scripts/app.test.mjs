@@ -27,14 +27,9 @@ test('a TMDB fallback never appears under the IMDb logo',()=>{const{f,calls}=rat
 test('legacy metadata supplements only the actual IMDb source, once',async()=>{const{f,calls,context}=ratingFixture(),it={key:'test',meta:{id:'tt1',rating:'8.9'},parsed:{kind:'movie'}};assert.equal(f(it,{}),null);for(let i=0;i<5;i++)await Promise.resolve();assert.equal(f(it,{}),'7.2');assert.equal(calls.fetch,1);assert.equal(context.legacyImdbRatings.get('tt1'),'7.2');});
 
 function fnMany(names,context){const code=names.map(n=>{const s=source.indexOf('function '+n+'(');const e=source.indexOf('\n}\n',s)+2;return source.slice(s,e)}).join('\n');return vm.runInNewContext('(()=>{'+code+';return {'+names.join(',')+'}})()',context)}
-test('rail positions are remembered for every recommendation row, not just the first',()=>{
+test('rail positions are remembered when the page redraws',()=>{
   assert.match(source,/railIndex = keepScroll \? new Map\(\[\.\.\.document\.querySelectorAll\(railSections\)\]/);
   assert.doesNotMatch(source,/id="related-list"/);
-});
-test('every detail row has its own id so several recommendation rows can coexist',()=>{
-  const {row}=fnMany(['row','railArrows'],{esc:s=>String(s),card:()=>'<a class="card"></a>'});
-  const a=row('More from A',[1],{advance:true,key:'director-a'}),b=row('More with B',[1],{advance:true,key:'cast-b'});
-  assert.match(a,/id="related-director-a"/);assert.match(b,/id="related-cast-b"/);assert.match(a,/aria-controls="related-director-a"/);assert.equal(row('x',[],{advance:true}),'');
 });
 
 test('Genres lives in the Movies toolbar; the nav has no Genres tab and old links are redirected',()=>{
@@ -362,8 +357,12 @@ test('home fits one screen on a computer: the row keeps its height, the big pict
   assert.match(css,/#lgdefs\{top:0;left:0\}/);
   assert.match(source,/latest && count > 1 && [^\n]*innerHeight \* \.29\) count\+\+;/);
 });
-test('a film page has no same-genre row, only the director and cast rows',()=>{
-  assert.doesNotMatch(source,/More like this|primaryGenre/); assert.match(source,/\['director', 'More from', 2\], \['cast', 'More with', 2\]/);
+test('a film page recommends nothing, and fits one screen on a computer',()=>{
+  assert.doesNotMatch(source,/More like this|More from|More with|peopleRows|recommend-section/);
+  const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
+  assert.doesNotMatch(css,/\.recommend-/); assert.match(source,/<div class="detail fit">/);
+  assert.match(css,/\.detail\.fit\{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden\}/);
+  assert.match(source,/innerWidth > 820 && innerHeight >= 700 \? Math\.min\(base, Math\.max\(88, innerHeight \* \.13\)\)/);
 });
 test('Fix match ends the line with the file facts',()=>{
   assert.match(source,/\.map\(esc\)\.concat\('<button type="button" class="fixlink" data-fix>Fix match<\/button>'\)\.join\(' · '\)/);

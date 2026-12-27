@@ -242,13 +242,13 @@ body{overflow-x:clip}
   .cast-next{width:34px;height:34px}
 }
 
-/* Same director / same cast rows: a finite poster rail with the arrow on its right. */
-.recommend-shell,.browse-shell{--rail-card-width:clamp(128px,11.5vw,200px);--rail-center:.75;position:relative;padding-inline:var(--pad)}
-.recommend-shell .scroller,.browse-shell .scroller{width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-inline:0;scroll-padding-inline:0;scroll-snap-type:x mandatory}
-.recommend-next,.browse-next{display:inline-flex;align-items:center;justify-content:center;position:absolute;right:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px;border-radius:999px;margin:0;z-index:4;color:#fff;touch-action:manipulation}
-.recommend-next[hidden],.browse-next[hidden]{display:none}
-.recommend-next:disabled,.browse-next:disabled{opacity:.3;cursor:default}
-.recommend-next:focus-visible,.recommend-section .scroller:focus-visible,.browse-next:focus-visible,.browse-shell .scroller:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
+/* Poster rows: a finite rail with the arrow on its right. */
+.browse-shell{--rail-card-width:clamp(128px,11.5vw,200px);--rail-center:.75;position:relative;padding-inline:var(--pad)}
+.browse-shell .scroller{width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-inline:0;scroll-padding-inline:0;scroll-snap-type:x mandatory}
+.browse-next{display:inline-flex;align-items:center;justify-content:center;position:absolute;right:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px;border-radius:999px;margin:0;z-index:4;color:#fff;touch-action:manipulation}
+.browse-next[hidden]{display:none}
+.browse-next:disabled{opacity:.3;cursor:default}
+.browse-next:focus-visible,.browse-shell .scroller:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
 
 /* Homepage rails share the same forward control and lens. */
 
@@ -260,9 +260,9 @@ body{overflow-x:clip}
 .person .face-placeholder svg{width:62%;height:62%;flex:none;fill:currentColor}
 
 /* Buttons overlay real artwork, not a reserved gutter. Poster links stay separate. */
-.browse-shell .scroller > .card,.recommend-shell .scroller > .card{width:var(--rail-card-width)}
-.browse-shell .card:hover .pos,.recommend-shell .card:hover .pos{transform:none}
-.browse-next svg,.recommend-next svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.browse-shell .scroller > .card{width:var(--rail-card-width)}
+.browse-shell .card:hover .pos{transform:none}
+.browse-next svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 
 /* Detail secondary actions share the clear lens, not the legacy frosted ghost pill. */
 .glass-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 34px;border-radius:999px;color:#fff;font-size:15px;font-weight:500;letter-spacing:0;white-space:nowrap;text-decoration:none;flex-shrink:0;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -274,19 +274,19 @@ body{overflow-x:clip}
 @media(max-width:820px){.glass-action{height:46px;padding:0 24px}.glass-action.restart{width:46px;padding:0}}
 
 /* Previous buttons mirror the forward ones and fade out at the start of a rail. */
-.recommend-prev,.browse-prev,.cast-prev{display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:4;border-radius:999px;margin:0;color:#fff;touch-action:manipulation}
-.recommend-prev,.browse-prev{left:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px}
+.browse-prev,.cast-prev{display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:4;border-radius:999px;margin:0;color:#fff;touch-action:manipulation}
+.browse-prev{left:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px}
 
 .cast-prev{left:calc(var(--pad) + 10px);top:calc(12px + var(--cast-card-width) * .625);transform:translateY(-50%);width:38px;height:38px}
 @media (max-width:600px){.cast-prev{width:34px;height:34px}}
-.recommend-prev[hidden],.browse-prev[hidden],.cast-prev[hidden]{display:none}
-.recommend-prev:disabled,.browse-prev:disabled,.cast-prev:disabled{opacity:0;pointer-events:none}
-.recommend-prev svg,.browse-prev svg,.cast-prev svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-.recommend-prev:focus-visible,.browse-prev:focus-visible,.cast-prev:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
+.browse-prev[hidden],.cast-prev[hidden]{display:none}
+.browse-prev:disabled,.cast-prev:disabled{opacity:0;pointer-events:none}
+.browse-prev svg,.cast-prev svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.browse-prev:focus-visible,.cast-prev:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
 
 /* Touch: native swipe with whole-card snapping, no arrow buttons anywhere. */
-.touch-rails :is(.browse-next,.browse-prev,.recommend-next,.recommend-prev,.cast-next,.cast-prev){display:none!important}
-.touch-rails :is(.browse-shell,.recommend-shell) .scroller{touch-action:pan-x pan-y}
+.touch-rails :is(.browse-next,.browse-prev,.cast-next,.cast-prev){display:none!important}
+.touch-rails .browse-shell .scroller{touch-action:pan-x pan-y}
 .touch-rails .cast-shell .cast{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 
 /* Search: clear Liquid Glass field and close button (same lens as nav and action buttons). */
@@ -636,3 +636,37 @@ html.movies-dark #ambient{display:none!important}
 .review-text{display:block;margin-top:3px}
 .review-more{display:block;margin-top:3px;font-size:13px;font-weight:500}
 .review:hover .review-more{text-decoration:underline;text-underline-offset:3px}
+
+/* A film's page on a computer: everything on one screen, like Home. Cast takes the height it needs along the bottom, the text
+   stands on it. A long story scrolls inside its own few lines (faded at the cut) instead of making the page taller. */
+@media (min-width:821px) and (min-height:700px){
+  .detail.fit{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .detail.fit .bg{height:100%}
+  .detail.fit .dtop{flex:1 1 0;min-height:0;flex-direction:row;align-items:flex-end;padding:92px var(--pad) 22px}
+  .detail.fit .dleft{display:flex;flex-direction:column;align-items:flex-start;max-width:760px;max-height:100%}
+  .detail.fit .dleft > *{flex:none;max-width:100%}
+  .detail.fit .logo{max-height:min(16vh,165px);max-width:min(520px,100%);margin-bottom:16px}
+  .detail.fit .tname{font-size:clamp(30px,min(4.4vw,7vh),68px);margin-bottom:16px}
+  .detail.fit .metarow{margin-bottom:12px}
+  .detail.fit .rates{margin:0 0 14px}
+  .detail.fit .desc{flex:0 1 auto;min-height:3.3em;margin-bottom:20px;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+  .detail.fit .versions{margin-top:16px}
+  .detail.fit .review{margin-top:18px}
+  .detail.fit .review-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .detail.fit .fileinfo{margin-top:16px;font-size:12.5px;line-height:1.5}
+  .detail.fit .cast-section{flex:none;margin:0;position:relative;z-index:2}
+  .detail.fit .cast{padding-block:10px 18px}
+  .detail.fit .person .n{margin-top:8px;font-size:14px}
+  .detail.fit .person .r{font-size:11px;letter-spacing:.1em}
+  .detail.fit .person :is(.n,.r){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (min-width:821px) and (min-height:700px) and (max-height:780px){.detail.fit .logo{max-height:10.5vh;margin-bottom:12px}.detail.fit .desc{margin-bottom:16px}}
+/* Lower windows: the review moves to the free space on the right. */
+@media (min-width:1000px) and (min-height:700px) and (max-height:940px){
+  .detail.fit .dleft:has(.review){max-width:min(760px,calc(100% - 380px))}
+  .detail.fit .review{position:absolute;right:var(--pad);bottom:24px;width:330px;max-width:none}
+}
+@supports (animation-timeline:scroll()){
+  .detail.fit .desc{animation:desc-cut linear both;animation-timeline:scroll(self)}
+  @keyframes desc-cut{0%,96%{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.6em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.6em),transparent)}100%{-webkit-mask-image:none;mask-image:none}}
+}

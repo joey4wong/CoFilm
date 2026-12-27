@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=170';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=170';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=170';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=170';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=170';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=170';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=170';
-import { applyGlass } from './lib/glass.mjs?v=170';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=170';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=170';
+import { $, esc, LS, toast } from './lib/base.mjs?v=171';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=171';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=171';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=171';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=171';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=171';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=171';
+import { applyGlass } from './lib/glass.mjs?v=171';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=171';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=171';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -377,7 +377,7 @@ function titleBlock(it) {
 function card(it, opts = {}) {
   const f = it.files[0], q = quality(f);
   const img = posterOf(it);
-  return `<a class="card" href="#/t/${enc(it.key)}"${opts.related ? ` data-genres="${esc(JSON.stringify(it.meta?.genres || []))}" title="${esc(title(it) + ' · ' + (it.meta?.genres || []).join(', '))}"` : ''}>
+  return `<a class="card" href="#/t/${enc(it.key)}">
     <div class="pos"><div class="ph">${esc(title(it))}</div>${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(title(it))}" data-fb="${esc(f.thumb || '')}" onerror="if(this.src!==this.dataset.fb)window.cofilmPosterFailed?.(this);if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
       ${q ? `<span class="q">${q}</span>` : ''}</div>
     ${opts.caption ? `<div class="cap">${esc(title(it))}</div><div class="sub">${esc(opts.caption)}</div>` : ''}</a>`;
@@ -406,10 +406,6 @@ function latestCard(it, i = 0) {
 }
 function row(name, list, opts = {}) {
   if (!list.length) return '';
-  if (opts.advance) {
-    const key = opts.key, railId = 'related-' + key.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    return `<section class="row recommend-section" data-row-key="${esc(key)}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
-  }
   const railId = 'home-row-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return `<section class="row browse-section ${opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map((it, i) => opts.latest ? latestCard(it, i) : card(it)).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
 }
@@ -760,26 +756,8 @@ function viewDetail(key) {
   const face = p => p.p
     ? `<img class="face" loading="lazy" decoding="async" src="${TMDB_IMG}${esc(p.p)}" alt="${esc(p.n)}">`
     : castPlaceholder(p.n);
-  // Same director / same cast, from this library only.
-  const namesFor = (x, kind) => {
-    const cr = x.meta?.id ? LS.get('tmdbc:' + x.meta.id) : null;
-    return kind === 'director'
-      ? [...(x.meta?.director || []), ...(cr?.crew || []).filter(p => p.r === 'Director').map(p => p.n)]
-      : [...(cr?.cast || []).slice(0, 10).map(p => p.n), ...(x.meta?.cast || []).slice(0, 10)];
-  };
-  const others = state.items.filter(x => x !== it && x.meta && (!m.id || x.meta.id !== m.id));
-  const peopleRows = [];
-  for (const [kind, label, limit] of [['director', 'More from', 2], ['cast', 'More with', 2]]) {
-    const seen = new Set();
-    for (const name of namesFor(it, kind).slice(0, kind === 'cast' ? 6 : 4)) {
-      if (peopleRows.filter(r => r.kind === kind).length >= limit) break;
-      const k = name.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
-      const list = titlesWithPerson(others, name, x => namesFor(x, kind)).slice(0, 10);
-      if (list.length) peopleRows.push({ kind, name: label + ' ' + name, key: kind + '-' + name, list });
-    }
-  }
   const subsTxt = f.subs.length ? 'Subtitles: ' + f.subs.map(s => s.name.split('.').pop().toUpperCase()).join('/') : '';
-  return `<div class="detail">${artBg(it)}
+  return `<div class="detail fit">${artBg(it)}
     <div class="dtop"><div class="dleft">${titleBlock(it)}${metaRow(it, true)}${ratingsHtml(it)}
       <p class="desc">${esc(m.desc || 'No details found for this title. Use Fix match below to choose the right film.')}</p>
       <div class="hbtns">
@@ -792,9 +770,7 @@ function viewDetail(key) {
       ${reviewHtml(it)}
       <div class="fileinfo">${esc(f.name)}<br>${[fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).concat('<button type="button" class="fixlink" data-fix>Fix match</button>').join(' · ')}</div>
     </div></div>
-    ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${esc(p.n + (p.r ? ', ' + p.r : ''))}">${inner}</a>` : `<div class="person">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
-    ${peopleRows.map(r => row(r.name, r.list, { advance: true, key: r.key })).join('')}
-    <div style="height:40px"></div></div>`;
+    ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; const full = esc(p.n + (p.r ? ', ' + p.r : '')); return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${full}" title="${full}">${inner}</a>` : `<div class="person" title="${full}">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}</div>`;
 }
 
 
@@ -857,7 +833,7 @@ function render() {
   closeTrailer();                                                  // leaving the page also stops its trailer
   const y = scrollY;
   const castIndex = keepScroll ? castStartIndex($('.cast')) : 0;
-  const railSections = '.recommend-section,.browse-section';
+  const railSections = '.browse-section';
   const railIndex = keepScroll ? new Map([...document.querySelectorAll(railSections)].map(s => [s.dataset.rowKey, posterRailIndex(s.querySelector('.scroller'))])) : null;
   $('#view').innerHTML = html;
   syncSearchNav();
@@ -1138,12 +1114,12 @@ document.addEventListener('click', e => {
     if (slide) { showSlide(+slide.dataset.slide); startHero(); }
     return; // The surrounding padding is a safe zone, never a movie link.
   }
-  const recommendNext = t.closest('[data-recommend-next],[data-row-next],[data-recommend-prev],[data-row-prev]');
-  if (recommendNext) {
-    const dir = recommendNext.matches('[data-recommend-prev],[data-row-prev]') ? -1 : 1;
+  const railArrow = t.closest('[data-row-next],[data-row-prev]');
+  if (railArrow) {
+    const dir = railArrow.matches('[data-row-prev]') ? -1 : 1;
     e.preventDefault(); e.stopPropagation(); // Never activate the poster beneath the button.
-    if (recommendNext.disabled || recommendNext.hidden) return;
-    const list = recommendNext.closest('.recommend-section,.browse-section').querySelector('.scroller');
+    if (railArrow.disabled || railArrow.hidden) return;
+    const list = railArrow.closest('.browse-section').querySelector('.scroller');
     const count = Number(list.dataset.railPageSize) || 1;
     const index = Math.min(Math.max(0, list.children.length - count), Math.max(0, posterRailIndex(list) + dir * count));
     list.dataset.railTargetIndex = String(index); // Preserve the requested page if metadata rerenders mid-animation.
