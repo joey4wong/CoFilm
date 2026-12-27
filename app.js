@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=163';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=163';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=163';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=163';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=163';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=163';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=163';
-import { applyGlass } from './lib/glass.mjs?v=163';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=163';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=163';
+import { $, esc, LS, toast } from './lib/base.mjs?v=164';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=164';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=164';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=164';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=164';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=164';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=164';
+import { applyGlass } from './lib/glass.mjs?v=164';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=164';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=164';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -389,12 +389,13 @@ function addedDay(at, now = Date.now()) {
   return d.toLocaleDateString('en-US', d.getFullYear() === new Date(now).getFullYear() ? day : { ...day, year: 'numeric' });
 }
 // A logo that is missing, or taller than wide (vertical Japanese titles are unreadable this small), gives way to the written title.
-function latestCard(it) {
+const LATEST_COUNT = 7;
+function latestCard(it, i = 0) {
   const m = it.meta || {}, f = it.files[0], q = quality(f);
   const name = title(it), day = addedDay(it.added), bg = tmdbSize(bgOf(it), 'w780'), poster = tmdbSize(posterOf(it), 'w185'), logo = logoOf(it);
   const line = m.desc || [yearOf(it), (m.genres || [])[0]].filter(Boolean).join(' · ');
   return `<a class="card" href="#/t/${enc(it.key)}" aria-label="${esc(name + (day ? ', added ' + day : ''))}">
-    <div class="when"><i></i><span>${esc(day)}</span></div>
+    <div class="when" style="--turn:${i % 3}"><i></i><span>${esc(day)}</span><b></b></div>
     <div class="pos">${bg ? `<img class="still" loading="lazy" src="${esc(bg)}" alt="" data-fb="${esc(f.thumb || '')}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
       ${q ? `<span class="q">${q}</span>` : ''}${m.rating ? `<span class="score">${I.star}${esc(m.rating)}</span>` : ''}
       <div class="about">${poster ? `<img class="mini" loading="lazy" src="${esc(poster)}" alt="" onerror="window.cofilmPosterFailed?.(this);this.remove()">` : ''}
@@ -408,7 +409,7 @@ function row(name, list, opts = {}) {
     return `<section class="row recommend-section" data-row-key="${esc(key)}" data-primary-genre="${esc(opts.genre || '')}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
   }
   const railId = 'home-row-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `<section class="row browse-section ${opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => opts.latest ? latestCard(it) : card(it)).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
+  return `<section class="row browse-section ${opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map((it, i) => opts.latest ? latestCard(it, i) : card(it)).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
 }
 function railArrows(cls, prev, next, label, id) {
   return `<button type="button" class="${cls}-prev lg" ${prev} aria-label="Previous ${label}" aria-controls="${id}" title="Previous ${label}" disabled><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="${cls}-next lg" ${next} aria-label="Next ${label}" aria-controls="${id}" title="Next ${label}"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>`;
@@ -457,7 +458,7 @@ function viewHome() {
   return `${hero.list.length ? `<section class="hero">${slides}
       <div class="dots" data-hero-controls role="group" aria-label="Slideshow navigation">${hero.list.map((_, i) => `<button type="button" data-slide="${i}" class="${i === hero.idx ? 'on' : ''}" aria-current="${i === hero.idx}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
-      ${row('Recently added', byAdded.slice(0, 20), { latest: true })}
+      ${row('Recently added', byAdded.slice(0, LATEST_COUNT), { latest: true })}
     </div>`;
 }
 // ---------- Movies page: filters (remembered for this visit) ----------

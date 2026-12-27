@@ -599,9 +599,17 @@ html.movies-dark #ambient{display:none!important}
 .row.latest .when{display:flex;align-items:center;height:24px;margin:0 -20px 12px 0;color:var(--muted);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .row.latest .when i{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.72) 0 5.5px,rgba(255,255,255,.16) 6.2px)}
 .row.latest .when span{margin:0 12px 0 7px}
-.row.latest .when::after{content:"";flex:1;height:1.5px;background:rgba(255,255,255,.2)}
-.row.latest .card:last-child .when{margin-right:0}
-.row.latest .card:last-child .when::after{background:linear-gradient(90deg,rgba(255,255,255,.2),transparent)}
+/* Between two days a white light charges up from left to right, wakes the next dot, and that dot sends it on.
+   One charge takes a third of the cycle and every third card is in step, so any three neighbours in view read as one flow. */
+.row.latest .when{--cycle:4.2s}
+.row.latest .when i{position:relative}
+.row.latest .when i::after{content:"";position:absolute;inset:-1px;border-radius:50%;background:radial-gradient(circle,#fff 0 5.5px,rgba(255,255,255,.6) 6.5px,rgba(255,255,255,0) 12px);opacity:0;animation:day-wake var(--cycle) calc(var(--turn) * var(--cycle) / 3) infinite both}
+.row.latest .when b{flex:1;height:18px;position:relative;clip-path:inset(0)}
+.row.latest .when b::before{content:"";position:absolute;inset:0;background:radial-gradient(9px 8px at calc(100% - 9px) 50%,#fff 0 22%,rgba(255,255,255,.35) 45%,transparent),radial-gradient(60px 5px at calc(100% - 60px) 50%,rgba(255,255,255,.28),transparent),linear-gradient(90deg,rgba(255,255,255,.1),rgba(255,255,255,.5) 60%,#fff) 0 50%/calc(100% - 9px) 2px no-repeat;opacity:0;will-change:transform,opacity;animation:day-charge var(--cycle) calc(var(--turn) * var(--cycle) / 3) infinite both}
+.row.latest .card:last-child .when b{display:none}
+@keyframes day-charge{0%{transform:translateX(-100%);opacity:1;animation-timing-function:cubic-bezier(.45,.05,.4,1)}33.3%{transform:none;opacity:1}62%{transform:none;opacity:.85}92%,100%{transform:none;opacity:0}}
+@keyframes day-wake{0%{opacity:0}4%{opacity:1}45%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.row.latest .when b::before{animation:none;opacity:.6}.row.latest .when i::after{animation:none}}
 .row.latest .pos{aspect-ratio:16/9;border-radius:20px;container-type:inline-size}
 .row.latest .pos::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 25%,rgba(0,0,0,.58) 66%,rgba(0,0,0,.9))}
 .row.latest .still{object-position:50% 25%}
