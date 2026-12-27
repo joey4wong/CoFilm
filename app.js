@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=173';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=173';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=173';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=173';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=173';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=173';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=173';
-import { applyGlass } from './lib/glass.mjs?v=173';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=173';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=173';
+import { $, esc, LS, toast } from './lib/base.mjs?v=174';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=174';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=174';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=174';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=174';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=174';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=174';
+import { applyGlass } from './lib/glass.mjs?v=174';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=174';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=174';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -691,19 +691,19 @@ function ratingsHtml(it) {
   const rtPct = parseInt(r.rt?.v || '', 10);
   const a = (cls, icon, label, val, url) => `<a class="rate ${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label + (val ? ': ' + val : ''))}">${icon}<span>${esc(val || '–')}</span></a>`;
   const dbLabel = r.db?.status === 'unrated' ? 'Douban: No rating yet' : r.db?.status === 'unavailable' ? (r.db?.v ? 'Douban: Last available rating; refresh unavailable' : 'Douban: Rating temporarily unavailable') : r.db?.v ? 'Douban' : r.db?.u ? 'Douban: Rating not yet verified' : 'Douban: Search for this title';
-  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', isNaN(rtPct) || rtPct >= 60 ? ICON.fresh : ICON.rotten, 'Rotten Tomatoes (critics)', r.rt?.v || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}</div>`;
+  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', isNaN(rtPct) || rtPct >= 60 ? ICON.fresh : ICON.rotten, 'Rotten Tomatoes (critics)', r.rt?.v || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${reviewHtml(it)}</div>`;
 }
 
-// The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four.
+// The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four. It stands after the Douban score.
 const STAR = 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4L2.8 9.5l6.4-.9z', HALF_STAR = 'M12 2.8v14.6l-5.7 3 1.1-6.4L2.8 9.5l6.4-.9z';
 function starsHtml(n) {
   if (typeof n !== 'number' || !(n >= 0 && n <= 4)) return '';
   const star = i => `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="${STAR}"/>${n >= i ? `<path class="fill" d="${STAR}"/>` : n >= i - .5 ? `<path class="fill" d="${HALF_STAR}"/>` : ''}</svg>`;
-  return `<span class="review-stars" role="img" aria-label="${n} out of 4 stars">${[1, 2, 3, 4].map(star).join('')}</span>`;
+  return `<i class="review-stars" role="img" aria-label="${n} out of 4 stars">${[1, 2, 3, 4].map(star).join('')}</i>`;
 }
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  return `<a class="review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg" alt="RogerEbert.com" width="44" height="40"><span><span class="review-title">${esc(r.h || title(it))}</span>${starsHtml(r.n)}</span></a>`;
+  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=174" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------
@@ -753,7 +753,6 @@ function viewDetail(key) {
         <button type="button" class="glass-action restart seen lg${seen ? ' on' : ''}" data-seen aria-pressed="${seen}" aria-label="Watched" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${I.check}</button>
       </div>
       ${it.files.length > 1 ? `<div class="versions" role="group" aria-label="Version">${it.files.map(x => `<button type="button" class="version${x === f ? ' on' : ''}" data-version="${esc(x.id)}" aria-pressed="${x === f}" title="${esc(x.name)}">${esc([heightLabel(videoHeight(x)), fmtSize(x.size)].filter(Boolean).join(' · '))}</button>`).join('')}</div>` : ''}
-      ${reviewHtml(it)}
     </div></div>
     ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; const full = esc(p.n + (p.r ? ', ' + p.r : '')); return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${full}" title="${full}">${inner}</a>` : `<div class="person" title="${full}">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
     <p class="fileinfo">${[f.name, fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).join(' · ')}</p></div>`;
