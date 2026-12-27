@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, slugOf, parseIndex, parseFeed, findReview, reviewRecord, reviewDue, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
+import { RULES, slugOf, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
 const find = (title, year, slugs, people = []) => findReview({ title, year }, slugs, async () => people);
 test('titles become the site\u2019s address style', () => { assert.equal(slugOf('Sex, Lies, and Videotape'), 'sex-lies-and-videotape'); assert.equal(slugOf('Vampire\u2019s Kiss'), 'vampires-kiss'); assert.equal(slugOf('Am\u00e9lie & Co.'), 'amelie-and-co'); });
 test('a later American release still matches', async () => { assert.equal(await find('Bitter Moon', 1992, ['bitter-moon-1994']), 'bitter-moon-1994'); assert.equal(await find('1900', 1976, ['1900-1977']), '1900-1977'); });
@@ -11,10 +11,16 @@ test('extra words must name someone who made the film', async () => {
   assert.equal(await find('Hope', 2026, ['hope-springs-2026'], ['Na Hong-jin']), null);
 });
 test('the Great Movies essay wins over the first review', async () => assert.equal(await find('Blade Runner', 1982, ['blade-runner-1982', 'great-movie-blade-runner-the-final-cut-1982']), 'great-movie-blade-runner-the-final-cut-1982'));
-test('an alternative title alone is not proof', async () => {
-  const film = { title: 'La maison', year: 2022, aliases: ['The House'] };
-  assert.equal(await findReview(film, ['the-house-movie-review-2022'], async () => ['Ana Girardot']), null);
-  assert.equal(await findReview(film, ['the-house-ana-girardot-film-review-2022'], async () => ['Ana Girardot']), 'the-house-ana-girardot-film-review-2022');
+test('an address that names nobody is refused when a namesake exists', async () => {
+  const film = { title: 'La maison', year: 2022, aliases: ['The House'] }, plain = ['the-house-movie-review-2022'], who = async () => ['Ana Girardot'];
+  assert.equal(await findReview(film, plain, who, async n => n === 'The House'), null);
+  assert.equal(await findReview(film, ['the-house-ana-girardot-film-review-2022'], who, async () => true), 'the-house-ana-girardot-film-review-2022');
+  assert.equal(await findReview({ title: 'Adoration', year: 2013, aliases: ['Adore'] }, ['adore-2013'], who), 'adore-2013');
+});
+test('a namesake counts only when it is about as well known and from the same years', () => {
+  const me = { id: 1, title: 'The House', original_title: 'La maison', release_date: '2022-11-16', vote_count: 300 }, other = x => [me, { id: 2, title: 'The House', release_date: '2022-01-14', vote_count: 900, ...x }];
+  assert.ok(hasRival(other(), 'The House', 1, 2022)); assert.ok(!hasRival(other({ vote_count: 3 }), 'The House', 1, 2022));
+  assert.ok(!hasRival(other({ release_date: '2017-06-29' }), 'The House', 1, 2022)); assert.ok(!hasRival(other({ title: 'The House Next Door' }), 'The House', 1, 2022)); assert.ok(!hasRival([me], 'The House', 1, 2022));
 });
 test('a Great Movies essay may use the alternative title', async () => assert.equal(await findReview({ title: 'Mulholland Drive', year: 2001, aliases: ['Mulholland Dr.'] }, ['mulholland-drive-2001', 'great-movie-mulholland-dr-2001']), 'great-movie-mulholland-dr-2001'));
 test('a title in another script, or no year, matches nothing', async () => { assert.equal(await find('\u591c\u4e4b\u5973\u738b', 2017, ['-2017', 'a-2017']), null); assert.equal(await find('Clue', null, ['clue-1985']), null); });

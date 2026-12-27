@@ -4,7 +4,7 @@
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
-import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
+import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, detailsDue, keepDetails } from './reviews.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
 import { VIDEO_EXT, SUB_EXT, parseName, keyOf, searchTmdb } from '../lib/catalog.mjs';
@@ -128,13 +128,22 @@ async function addReviews() {
   }
   if (!due.length) return;
   let index = null; try { index = parseIndex(await (await get(INDEX_URL, { headers: HONEST, signal: AbortSignal.timeout(240000) })).text()); } catch (e) { console.warn('review list', e.message); }
+  // The Archive is down now and then: the last good list is kept, so a new upload does not have to wait for it.
+  try {
+    const last = await graph.readApp('review-index.json');
+    if (index) { if (!(Date.now() - last?.data?.t < 7 * 864e5)) await graph.writeApp('review-index.json', { t: Date.now(), slugs: [...index] }, last?.etag); }
+    else if (last?.data?.slugs?.length) index = new Set(last.data.slugs);
+  } catch (e) { console.warn('review list copy', e.message); }
   const slugs = new Set([...(index || []), ...Object.keys(feed)]), missing = [];
   for (const f of due) try {
     const id = (await tm(`/find/${f.id}?external_source=imdb_id`)).movie_results?.[0]?.id;
     const d = id ? await tm(`/movie/${id}?append_to_response=credits,alternative_titles`) : {};
     const aliases = (d.alternative_titles?.titles || []).filter(x => ['US', 'GB', 'CA'].includes(x.iso_3166_1)).map(x => x.title);
     const people = async () => [...(d.credits?.cast || []), ...(d.credits?.crew || [])].map(p => p.name);
-    const slug = await findReview({ title: f.title, orig: f.orig, tmdb: d.title, year: f.year, aliases }, slugs, people);
+    const slug = await findReview({ title: f.title, orig: f.orig, tmdb: d.title, year: f.year, aliases }, slugs, people, async name => {
+      const find = async y => (await tm(`/search/movie?query=${encodeURIComponent(name)}&year=${y}`)).results || [];
+      return hasRival([...(id ? [d] : []), ...(await Promise.all([f.year - 1, f.year, f.year + 1].map(find))).flat()], name, id, f.year);
+    });
     if (slug) put(f.id, reviewRecord(slug, feed[slug])); else missing.push(f.id);
   } catch (e) { console.warn('review', e.message); }
   if (index && missing.length) {                                    // without the full list, "not found" proves nothing: ask again next run

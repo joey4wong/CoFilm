@@ -2,7 +2,7 @@
 // links come from the Internet Archive's public list of addresses, critic, date and headline from the site's own RSS feeds,
 // and the stars from the film's Wikipedia article. Only those facts are kept, never the review text.
 /** Raise this when the matching rules change: every film is then looked up once more, so an old wrong match does not stay. */
-export const RULES = 3;
+export const RULES = 4;
 const BASE = 'https://www.rogerebert.com/reviews/';
 export const FEED_URL = 'https://www.rogerebert.com/reviews/feed';
 export const INDEX_URL = 'https://web.archive.org/cdx/search/cdx?url=rogerebert.com/reviews/*&fl=urlkey&filter=statuscode:200&filter=mimetype:text/html&collapse=urlkey';
@@ -37,29 +37,36 @@ const PLAIN = new Set(['movie', 'film', 'review', 'tv', 'netflix', 'a24', 'dc', 
  * The slug of this film's review, or null. Addresses look like secretary-2002, great-movie-ikiru-1952 or, since about 2018,
  * the-odyssey-christopher-nolan-matt-damon-film-review-2026. The year is the American release, so it may trail the film's.
  * Words after the title must be plain ones or name someone who made the film; otherwise it is another film ("hope-springs-2012").
- * `film.aliases` are weaker proof (a French film sold as "The House" is not the other "The House"): they need a name too, except for his few hundred "Great Movies" essays ("Mulholland Dr.").
+ * An address naming nobody could belong to a namesake ("La maison" is sold as "The House", and so is another film of 2022): `rival(title)`
+ * says whether there is one. His few hundred "Great Movies" essays ("Mulholland Dr.") are taken without asking.
  * `people` is only called when a name is needed.
  */
-export async function findReview(film, slugs, people = async () => []) {
-  const clean = list => list.map(slugOf).filter(Boolean), own = new Set(clean([film.title, film.orig, film.tmdb])), titles = new Set([...own, ...clean(film.aliases || [])]), year = Number(film.year);
+export async function findReview(film, slugs, people = async () => [], rival = async () => false) {
+  const titles = new Map([film.title, film.orig, film.tmdb, ...(film.aliases || [])].map(x => [slugOf(x), x]).filter(x => x[0])), year = Number(film.year);
   if (!year) return null;
   const hits = [];
   for (const slug of slugs) {
     const great = slug.startsWith('great-movie-'), body = great ? slug.slice(12) : slug;
-    for (const t of titles) {
+    for (const [t, name] of titles) {
       if (!body.startsWith(t + '-')) continue;
       const m = /^(?:(.*)-)?(\d{4})$/.exec(body.slice(t.length + 1)); if (!m) continue;
       const late = Number(m[2]) - year; if (late < -1 || late > 2) continue;
-      hits.push({ slug, great, late: Math.abs(late), weak: !great && !own.has(t), extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
+      hits.push({ slug, great, late: Math.abs(late), name, extra: (m[1] || '').split('-').filter(w => w && !PLAIN.has(w)) });
     }
   }
-  if (hits.some(h => h.weak || h.extra.length)) {
+  if (hits.some(h => h.extra.length)) {
     const names = new Set((await people()).flatMap(n => slugOf(n).split('-')).filter(w => w.length > 1));
     for (const h of hits) h.named = h.extra.filter(w => names.has(w)).length;
   }
   // His "Great Movies" essay first, then an address naming the film's people, then the closest year.
-  const ok = hits.filter(h => h.named || !h.weak && !h.extra.length).sort((a, b) => b.great - a.great || a.late - b.late || (b.named || 0) - (a.named || 0) || a.slug.length - b.slug.length);
-  return ok[0]?.slug || null;
+  const ok = hits.filter(h => h.named || !h.extra.length).sort((a, b) => b.great - a.great || a.late - b.late || (b.named || 0) - (a.named || 0) || a.slug.length - b.slug.length);
+  for (const h of ok) if (h.great || h.named || !await rival(h.name)) return h.slug;
+  return null;
+}
+/** Is another film with this title about as well known (TMDB votes) in the same years? `rows` are TMDB search results. */
+export function hasRival(rows, title, id, year) {
+  const votes = r => r?.vote_count || 0, mine = votes(rows.find(r => r.id === id)), t = slugOf(title);
+  return rows.some(r => r.id !== id && [r.title, r.original_title].some(x => slugOf(x) === t) && Math.abs(parseInt(r.release_date, 10) - year) <= 1 && votes(r) >= Math.max(20, mine / 5));
 }
 /** What the film page shows. Without the feed's credit, only reviews up to 2005 (or with no year in the address, an old import) and Great Movies essays are taken to be Ebert's own. */
 export function reviewRecord(slug, fromFeed, now = Date.now()) {
