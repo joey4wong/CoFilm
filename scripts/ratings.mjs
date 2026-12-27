@@ -1,9 +1,10 @@
-// Fetches IMDb / Rotten Tomatoes / Douban scores for every film in the OneDrive Films folder and saves them as ratings.json in
+// Fetches IMDb / Rotten Tomatoes / Douban scores and the RogerEbert.com review link for every film in the OneDrive Films folder and saves them as ratings.json in
 // CoFilm's app folder. Runs on a schedule in GitHub Actions (.github/workflows/ratings.yml), so a new upload gets its scores with no
 // computer or open page needed. It must run outside the browser: RT and Douban block in-browser requests (CORS).
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
 import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
+import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, reviewRecord, reviewDue } from './reviews.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
 import { VIDEO_EXT, SUB_EXT, parseName, keyOf, searchTmdb } from '../lib/catalog.mjs';
@@ -104,6 +105,45 @@ async function doubanSearch(t) {
   return null;
 }
 
+// ---- RogerEbert.com reviews ----
+const HONEST = { 'User-Agent': 'CoFilm-ratings/1.0 (https://github.com/joey4wong/CoFilm)' };
+async function wikidataReviews(ids) {
+  const q = `SELECT ?imdb ?eb WHERE { VALUES ?imdb { ${ids.map(i => `"${i}"`).join(' ')} } ?f wdt:P345 ?imdb; wdt:P6932 ?eb }`;
+  const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json();
+  return Object.fromEntries(j.results.bindings.map(b => [b.imdb.value, b.eb.value]));
+}
+async function addReviews() {
+  // The feed only lists the newest ten, so what it said is kept in reviews.json for films uploaded later.
+  const kept = await graph.readApp('reviews.json'), feed = { ...(kept?.data?.items || {}) };
+  if (!(Date.now() - kept?.data?.t < 6 * 36e5)) try {
+    const fresh = parseFeed(await (await get(FEED_URL, { headers: HONEST })).text());
+    if (Object.keys(fresh).length) { Object.assign(feed, fresh); await graph.writeApp('reviews.json', { v: 1, t: Date.now(), items: feed }, kept?.etag); }
+  } catch (e) { console.warn('review feed', e.message); }
+  const recordOf = id => items[id] || prev[id], put = (id, eb) => { items[id] = { ...recordOf(id), eb }; };
+  const due = [];
+  for (const f of films.values()) {
+    const rec = recordOf(f.id), eb = rec?.eb; if (!rec) continue;
+    const said = eb?.u && !eb.d ? feed[eb.u.split('/').pop()] : null;
+    if (said) put(f.id, reviewRecord(eb.u.split('/').pop(), said)); else if (reviewDue(eb, f.year)) due.push(f);
+  }
+  if (!due.length) return;
+  let index = null; try { index = parseIndex(await (await get(INDEX_URL, { headers: HONEST, signal: AbortSignal.timeout(240000) })).text()); } catch (e) { console.warn('review list', e.message); }
+  const slugs = new Set([...(index || []), ...Object.keys(feed)]), missing = [];
+  for (const f of due) try {
+    const id = (await tm(`/find/${f.id}?external_source=imdb_id`)).movie_results?.[0]?.id;
+    const d = id ? await tm(`/movie/${id}?append_to_response=credits,alternative_titles`) : {};
+    const aliases = [d.title, d.original_title, ...(d.alternative_titles?.titles || []).filter(x => ['US', 'GB', 'CA'].includes(x.iso_3166_1)).map(x => x.title)];
+    const people = async () => [...(d.credits?.cast || []), ...(d.credits?.crew || [])].map(p => p.name);
+    const slug = await findReview({ title: f.title, orig: f.orig, year: f.year, aliases }, slugs, people);
+    if (slug) put(f.id, reviewRecord(slug, feed[slug])); else missing.push(f.id);
+  } catch (e) { console.warn('review', e.message); }
+  if (index && missing.length) {                                    // without the full list, "not found" proves nothing: ask again next run
+    const known = await wikidataReviews(missing);
+    for (const id of missing) { const slug = slugs.has(known[id]) ? known[id] : null; put(id, reviewRecord(slug, feed[slug])); }
+  }
+  console.log(`reviews: ${due.length} looked up, ${due.filter(f => items[f.id]?.eb?.u).length} found`);
+}
+
 // ---- run ----
 let wd = {}; if (matched.length) try { wd = await wikidata(matched.map(m => m.imdb)); } catch (e) { console.warn('wikidata', e.message); }
 const items = {};
@@ -132,10 +172,12 @@ for (const t of matched) {
   // Erotic: Douban lists the genre, or TMDB tags it as an erotic / softcore film
   const EROTIC_KW = ['erotic movie', 'softcore', 'erotica', 'sexploitation', 'erotic film'];
   out.ero = !!((out.db?.g || []).includes('\u60c5\u8272') || (t.kw || []).some(k => EROTIC_KW.includes(k)) || old.ero && !out.db?.g);
+  if (old.eb) out.eb = old.eb;                                      // reviews have their own schedule, below
   items[t.imdb] = out;
   await sleep(1500);
 }
-if (matched.length) {
+try { await addReviews(); } catch (e) { console.warn('reviews', e.message); }   // never costs the scores
+if (Object.keys(items).length) {
   let saved = null;
   for (let i = 0; i < 3 && !saved; i++) {                          // films not refreshed now keep their record
     if (i) file = await graph.readApp('ratings.json');

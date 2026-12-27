@@ -14,6 +14,7 @@ A static, browser-only OneDrive movie library. GitHub Pages serves native JavaSc
 - `scripts/ratings.mjs`: IMDb (via Cinemeta), Rotten Tomatoes critics and Douban lookups, run by GitHub Actions.
 - `vendor/movi-player/`: self-hosted copy of the pinned player (`element.js` embeds its WASM; `SOURCE.json` records the SHA-256).
 - `scripts/vendor-movi.mjs`: refreshes that copy. Upgrade with `node scripts/vendor-movi.mjs <version>`, which also updates `MOVI_VERSION` and the checksum in `index.html`; `npm run check` fails if the two or the checksum disagree.
+- `scripts/reviews.mjs`: finds each film's RogerEbert.com review: link from the Internet Archive's address list, critic and summary from the site's RSS feed. The site refuses automated page requests and forbids copying, so its pages are never fetched and no review text is stored.
 - `scripts/ratings-store.mjs`: rating file rules: fail-closed reading, merging, and when a film is due again.
 
 The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during ordinary browsing. It loads from this site (`vendor/movi-player/<version>/`, ~3.7 MB gzipped); if that fails or takes longer than 12 seconds, the byte-identical file on jsDelivr is used instead, and the browser refuses it unless its checksum matches. An MKV always opens at 0.1 s and a resumed one jumps from there: a first jump to 0 or into the middle would make the engine search the whole file (6-15 s instead of 1-3 s). Cached titles appear before OneDrive revalidation; fresh metadata is not fetched or processed twice.
