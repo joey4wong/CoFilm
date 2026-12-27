@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=162';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=162';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=162';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=162';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=162';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=162';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=162';
-import { applyGlass } from './lib/glass.mjs?v=162';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=162';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=162';
+import { $, esc, LS, toast } from './lib/base.mjs?v=163';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, titlesWithPerson, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, imdbIdIn, subtitlesFor } from './lib/catalog.mjs?v=163';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta, fixOf } from './lib/metadata.mjs?v=163';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=163';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=163';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=163';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=163';
+import { applyGlass } from './lib/glass.mjs?v=163';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=163';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=163';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -204,15 +204,6 @@ const posOf = id => { const p = LS.get('pos:' + id); return p && !p.x ? p : null
 const seenOf = it => LS.get('seen:' + it.key);
 const isSeen = it => !!seenOf(it)?.on;
 function setSeen(it, on) { LS.set('seen:' + it.key, { on, at: Date.now() }); syncSoon(); }
-// Unfinished and not dismissed. A film marked as watched returns only when it is played again.
-function continuing(it) {
-  const p = progressOf(it), s = seenOf(it);
-  return !!p && !p.h && p.t > 30 && p.t < p.d * SEEN_AT && !(s?.on && s.at >= p.at);
-}
-function dismissContinue(it) {
-  for (const f of it.files) { const p = posOf(f.id); if (p) LS.set('pos:' + f.id, { ...p, h: 1, at: Date.now() }); }
-  syncSoon();
-}
 // The version PLAY opens: the one chosen or watched last, otherwise the best picture.
 function playFile(it) {
   const v = LS.get('ver:' + it.key), p = progressOf(it), chosen = v && it.files.find(f => f.id === v.id);
@@ -380,15 +371,13 @@ function titleBlock(it) {
     ? `<img class="logo" src="${esc(logo)}" alt="${esc(title(it))}" onerror="this.outerHTML='<h1 class=&quot;tname&quot;>'+this.alt.replace(/</g,'&amp;lt;')+'</h1>'">`
     : `<h1 class="tname">${esc(title(it))}</h1>`;
 }
+// Posters never show how far a film was watched: the library can be on screen with others around.
 function card(it, opts = {}) {
-  const pr = progressOf(it), f = it.files[0], q = quality(f);
-  const img = opts.wide ? bgOf(it) : posterOf(it);
-  const pct = pr && pr.d ? pr.t / pr.d * 100 : 0;
+  const f = it.files[0], q = quality(f);
+  const img = posterOf(it);
   return `<a class="card" href="#/t/${enc(it.key)}"${opts.related ? ` data-genres="${esc(JSON.stringify(it.meta?.genres || []))}" title="${esc(title(it) + ' · ' + (it.meta?.genres || []).join(', '))}"` : ''}>
-    <div class="pos"><div class="ph">${opts.wide ? '' : esc(title(it))}</div>${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(title(it))}" data-fb="${esc(f.thumb || '')}" onerror="if(this.src!==this.dataset.fb)window.cofilmPosterFailed?.(this);if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
-      ${q ? `<span class="q">${q}</span>` : ''}
-      ${pct > 1 ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}
-      ${opts.dismiss ? `<button type="button" class="dismiss" data-dismiss="${esc(it.key)}" aria-label="Remove ${esc(title(it))} from Continue watching" title="Remove from Continue watching">${I.close}</button>` : ''}</div>
+    <div class="pos"><div class="ph">${esc(title(it))}</div>${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(title(it))}" data-fb="${esc(f.thumb || '')}" onerror="if(this.src!==this.dataset.fb)window.cofilmPosterFailed?.(this);if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}else{this.remove()}">` : ''}
+      ${q ? `<span class="q">${q}</span>` : ''}</div>
     ${opts.caption ? `<div class="cap">${esc(title(it))}</div><div class="sub">${esc(opts.caption)}</div>` : ''}</a>`;
 }
 // Recently added: a timeline of the day each film arrived, above a wide still with the poster in its corner.
@@ -401,7 +390,7 @@ function addedDay(at, now = Date.now()) {
 }
 // A logo that is missing, or taller than wide (vertical Japanese titles are unreadable this small), gives way to the written title.
 function latestCard(it) {
-  const m = it.meta || {}, f = it.files[0], q = quality(f), pr = progressOf(it), pct = pr && pr.d ? pr.t / pr.d * 100 : 0;
+  const m = it.meta || {}, f = it.files[0], q = quality(f);
   const name = title(it), day = addedDay(it.added), bg = tmdbSize(bgOf(it), 'w780'), poster = tmdbSize(posterOf(it), 'w185'), logo = logoOf(it);
   const line = m.desc || [yearOf(it), (m.genres || [])[0]].filter(Boolean).join(' · ');
   return `<a class="card" href="#/t/${enc(it.key)}" aria-label="${esc(name + (day ? ', added ' + day : ''))}">
@@ -410,7 +399,7 @@ function latestCard(it) {
       ${q ? `<span class="q">${q}</span>` : ''}${m.rating ? `<span class="score">${I.star}${esc(m.rating)}</span>` : ''}
       <div class="about">${poster ? `<img class="mini" loading="lazy" src="${esc(poster)}" alt="" onerror="window.cofilmPosterFailed?.(this);this.remove()">` : ''}
         <div class="words">${logo ? `<img class="mark" loading="lazy" src="${esc(logo)}" alt="" onload="if(this.naturalHeight>this.naturalWidth)this.onerror()" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<div class="name"${logo ? ' hidden' : ''}>${esc(name)}</div>
-          ${line ? `<div class="line">${esc(line)}</div>` : ''}${pct > 1 ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ''}</div></div></div></a>`;
+          ${line ? `<div class="line">${esc(line)}</div>` : ''}</div></div></div></a>`;
 }
 function row(name, list, opts = {}) {
   if (!list.length) return '';
@@ -419,7 +408,7 @@ function row(name, list, opts = {}) {
     return `<section class="row recommend-section" data-row-key="${esc(key)}" data-primary-genre="${esc(opts.genre || '')}"><h2>${esc(name)}</h2><div class="recommend-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => card(it, { related: true })).join('')}</div>${railArrows('recommend', 'data-recommend-prev', 'data-recommend-next', 'in ' + esc(name), railId)}</div></section>`;
   }
   const railId = 'home-row-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `<section class="row browse-section ${opts.wide ? 'wide' : opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => opts.latest ? latestCard(it) : card(it, { wide: opts.wide, dismiss: opts.dismiss, caption: opts.caption?.(it) })).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
+  return `<section class="row browse-section ${opts.latest ? 'latest' : ''}" data-row-key="${esc(name)}"><h2>${esc(name)}</h2><div class="browse-shell"><div class="scroller" id="${railId}" tabindex="0" role="region" aria-label="${esc(name)}">${list.map(it => opts.latest ? latestCard(it) : card(it)).join('')}</div>${railArrows('browse', 'data-row-prev', 'data-row-next', 'in ' + esc(name), railId)}</div></section>`;
 }
 function railArrows(cls, prev, next, label, id) {
   return `<button type="button" class="${cls}-prev lg" ${prev} aria-label="Previous ${label}" aria-controls="${id}" title="Previous ${label}" disabled><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="${cls}-next lg" ${next} aria-label="Next ${label}" aria-controls="${id}" title="Next ${label}"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>`;
@@ -459,17 +448,15 @@ function viewHome() {
   const byAdded = [...items].sort((a, b) => b.added - a.added);
   hero.list = byAdded.filter(it => it.meta?.background).slice(0, 6);
   if (hero.idx >= hero.list.length) hero.idx = 0;
-  const cw = items.filter(continuing).map(it => ({ it, p: progressOf(it) })).sort((a, b) => b.p.at - a.p.at).map(x => x.it);
   const slides = hero.list.map((it, i) => `<div class="slide ${i === hero.idx ? 'on' : ''}" data-i="${i}" aria-hidden="${i !== hero.idx}" ${i === hero.idx ? '' : 'inert'}>
       ${artBg(it)}
       <a class="hero-link" href="#/t/${enc(it.key)}" aria-label="View details for ${esc(title(it))}"></a>
       <div class="hcontent">${titleBlock(it)}${metaRow(it)}<p class="desc">${esc(it.meta?.desc || '')}</p>
-        <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}${resumeAt(it) ? 'RESUME' : 'PLAY'}</button>
+        <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}PLAY</button>
         </div></div></div>`).join('');
   return `${hero.list.length ? `<section class="hero">${slides}
       <div class="dots" data-hero-controls role="group" aria-label="Slideshow navigation">${hero.list.map((_, i) => `<button type="button" data-slide="${i}" class="${i === hero.idx ? 'on' : ''}" aria-current="${i === hero.idx}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
-      ${row('Continue watching', cw, { wide: true, dismiss: true, caption: it => { const p = progressOf(it); return `${fmtTime(p.d - p.t)} left`; } })}
       ${row('Recently added', byAdded.slice(0, 20), { latest: true })}
     </div>`;
 }
@@ -1181,8 +1168,6 @@ document.addEventListener('click', e => {
   if (pl) { e.preventDefault(); closeSearch(); play(pl.dataset.play, pl.hasAttribute('data-restart')); return; }
   const pi = t.closest('[data-play-item]');
   if (pi) { const it = itemOf(pi.dataset.playItem); if (it) play(playFile(it).id); return; }
-  const dis = t.closest('[data-dismiss]');
-  if (dis) { e.preventDefault(); const it = itemOf(dis.dataset.dismiss); if (it) { dismissContinue(it); render(); } return; }
   const here = routeInfo().name === 'detail' && t.closest('[data-seen],[data-version],[data-fix]') ? itemOf(routeInfo().arg) : null;
   if (here) {
     if (t.closest('[data-fix]')) { openFix(here); return; }

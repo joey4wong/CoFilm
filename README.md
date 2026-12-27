@@ -21,7 +21,7 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 ## Using the site
 - **Movies page**: every film on a helix, newest first; filter by genre, decade, country, 4K only or Unwatched to get a grid. The choice lasts for this visit.
 - **Detail page**: besides "More like this", rows for the same director and for shared leading cast, taken from this library only.
-- **Watched**: a film counts as watched after half a minute of its last 8%, or with the check button on its page. Watched films leave Continue watching; the x on a card removes one by hand and keeps its place.
+- **Watched**: a film counts as watched after half a minute of its last 8%, or with the check button on its page. The home page and the posters never show what was watched or how far; only a film's own page does.
 - **Other devices**: resume points, subtitle offsets, watched marks and match fixes follow the Microsoft account.
 - **Fix match**: on a film's page, paste the right IMDb link.
 - **Subtitles**: a subtitle file needs the video's file name, or the same full title and year.
