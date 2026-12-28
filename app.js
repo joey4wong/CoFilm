@@ -1,16 +1,16 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=187';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=187';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=187';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=187';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=187';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=187';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=187';
-import { applyGlass } from './lib/glass.mjs?v=187';
-import { createCloth } from './lib/cloth.mjs?v=187';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=187';
-import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=187';
-import { createLetterboxd } from './lib/letterboxd.mjs?v=187';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=187';
+import { $, esc, LS, toast } from './lib/base.mjs?v=188';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=188';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=188';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=188';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=188';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=188';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=188';
+import { applyGlass } from './lib/glass.mjs?v=188';
+import { createCloth } from './lib/cloth.mjs?v=188';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=188';
+import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=188';
+import { createLetterboxd } from './lib/letterboxd.mjs?v=188';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=188';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 // API keys are shared through OneDrive; the TMDB key also has a copy on this device, because nearly every page needs it at once.
@@ -689,11 +689,11 @@ function ratingsHtml(it) {
   const dbU = r.db?.u || `https://search.douban.com/movie/subject_search?search_text=${id || q}`;
   const ICON = {
     imdb: '<b class="ic imdbmark">IMDb</b>',
-    douban: '<img class="ic app" src="douban.png?v=187" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
+    douban: '<img class="ic app" src="douban.png?v=188" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
   };
   const a = (cls, icon, label, val, url) => `<a class="rate ${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label + (val ? ': ' + val : ''))}">${icon}<span>${esc(val || '–')}</span></a>`;
   const dbLabel = r.db?.status === 'unrated' ? 'Douban: No rating yet' : r.db?.status === 'unavailable' ? (r.db?.v ? 'Douban: Last available rating; refresh unavailable' : 'Douban: Rating temporarily unavailable') : r.db?.v ? 'Douban' : r.db?.u ? 'Douban: Rating not yet verified' : 'Douban: Search for this title';
-  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=187" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
+  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=188" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
 }
 
 // A film with too few reviews has no critics score; the audience's then stands in, always with the audience's popcorn icon.
@@ -702,7 +702,7 @@ function rtByAudience(rt) { return !rt?.v && !!rt?.a; }
 function rtIcon(rt) {
   const audience = rtByAudience(rt), pct = parseInt((audience ? rt.a : rt?.v) || '', 10);
   const kind = isNaN(pct) ? 'empty' : audience ? (pct < 60 ? 'spilled' : 'popcorn') : pct < 60 ? 'rotten' : rt.c ? 'certified' : 'fresh';
-  return `<img class="ic" src="rt-${kind}.svg?v=187" alt="" width="22" height="22">`;
+  return `<img class="ic" src="rt-${kind}.svg?v=188" alt="" width="22" height="22">`;
 }
 
 // The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four. It stands after the Douban score.
@@ -714,7 +714,7 @@ function starsHtml(n) {
 }
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=187" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
+  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=188" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------

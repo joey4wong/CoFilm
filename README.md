@@ -7,7 +7,7 @@ A static, browser-only OneDrive movie library. GitHub Pages serves native JavaSc
 - `lib/player.mjs`: opening and closing a film, resume, subtitle timing, player keys. It gets what it needs from the page through `connectPlayer()`.
 - `lib/od-source.mjs`: OneDrive read-ahead for the player. `lib/subtitles.mjs`: subtitle files and subtitles inside MP4s.
 - `lib/metadata.mjs`: TMDB and Cinemeta lookups with their cache. `lib/graph.mjs`: OneDrive requests, with retries when it is busy.
-- `lib/cloth.mjs`: the home page's big picture as canvas in the wind (computers only; phones show the still picture).
+- `lib/cloth.mjs`: the home page's big picture as canvas in the wind (computers with WebGPU only; phones show the still picture). `vendor/cloth/`: the open-source cloth simulation it uses (MIT; `SOURCE.md` lists the changes).
 - `lib/glass.mjs`: Liquid Glass lenses. `lib/rails.mjs`: cast and poster rails. `lib/base.mjs`: small shared helpers.
 - `lib/catalog.mjs`: shared filename parsing, stable library keys, title matching and cache rules.
 - `lib/sync.mjs`: watch state shared between devices (merge rules, saving) and the film list for the ratings job.
