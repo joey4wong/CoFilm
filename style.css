@@ -31,6 +31,7 @@ main{min-height:100vh}
 .slide .bg{position:absolute;inset:0;background-size:cover;background-position:center 20%;transform:scale(1.04);transition:transform 13s linear}
 .slide.on .bg{transform:scale(1)}
 /* The picture as canvas in the wind (lib/cloth.mjs). The still picture stays in place below it until the cloth is painted. */
+.cloth-box{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .cloth{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:0;transition:opacity .6s ease}
 .cloth.on{opacity:1}
 .cloth-on .slide .bg{visibility:hidden}
@@ -409,6 +410,7 @@ html:has(.movies-page--helix){overflow:hidden}
 .film-tint #ambient::after{background:linear-gradient(180deg,rgba(5,5,8,.04),rgba(5,5,8,.08) 56%,rgba(5,5,8,.2)),radial-gradient(at 0 34%,rgba(5,5,8,.34),transparent 52%)}
 /* Long, soft fade of the sharp image (solid to 44%, gone by 94%), and text shading without a solid bottom. */
 .film-tint :is(.detail .bg,.hero .slide .bg){-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}
+.film-tint .cloth-box{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}   /* the fade stays still while the cloth moves */
 .film-tint .detail .bg::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
 .film-tint .slide::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06));-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}
 .film-tint .detail .bg{height:max(100vh,760px)}
@@ -601,11 +603,16 @@ html.movies-dark #ambient{display:none!important}
 .row.latest .line{margin-top:6px;font-size:14px;line-height:1.35;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:600px){.row.latest .scroller{width:calc(100% + var(--pad));margin-right:calc(-1 * var(--pad));flex:none;padding-right:var(--pad)}}
 
-/* Home on a computer: everything on one screen, no scrolling. Recently added takes the height it needs and the big picture
-   gets the rest, running 120px behind the row. Phones and very low windows keep the scrolling page. */
+/* Home on a computer: everything on one screen, no scrolling. Recently added takes the height it needs and the film's text
+   stands above it; the big picture fills the whole window behind both. What has to be cut off to fill it goes mostly on the
+   left, under the text. Phones and very low windows keep the scrolling page. */
 @media (min-width:821px) and (min-height:700px){
   .home.fit{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
   .home.fit .hero{flex:1 1 0;height:auto;min-height:0}
+  .home.fit .hero{overflow:visible}
+  .home.fit :is(.slide .bg,.cloth-box),.home.fit .slide::after{bottom:auto;height:100vh;height:100dvh;-webkit-mask-image:none;mask-image:none}
+  .home.fit .slide .bg{background-position:90% 20%}
+  .home.fit .slide::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 34%,rgba(5,5,8,.2) 60%,rgba(5,5,8,.56)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
   .home.fit .rows{flex:none;padding-bottom:12px}
   .home.fit .row{margin-bottom:0}
   .home.fit .row h2{margin-bottom:14px}

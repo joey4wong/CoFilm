@@ -17,7 +17,14 @@ test('cloth: the open-source plugin is the published file, unchanged, with its l
 test('cloth: the printed picture sits exactly where background-size: cover puts it', () => {
   assert.deepEqual(coverRect(1600, 600, 1280, 720, .2).map(v => +v.toFixed(3)), [0, -60, 1600, 900]);
   assert.deepEqual(coverRect(400, 800, 500, 750, 0).map(v => +v.toFixed(3)), [-66.667, 0, 533.333, 800]);
+  assert.deepEqual(coverRect(1494, 976, 1280, 720, .2, .9).map(v => Math.round(v)), [-217, 0, 1735, 976]);   // filling a tall window: cut on the left, where the text is
   const s = sheetSize(1500, 700); assert.ok(s.x > 0 && s.y > 0 && s.w === 1500 + 2 * s.x && s.h > 700 + s.y);
+});
+test('cloth: the picture fills the window on a computer and fades out, never ends in an edge, where the page scrolls', () => {
+  const css = read('style.css');
+  assert.match(css, /\.home\.fit :is\(\.slide \.bg,\.cloth-box\),\.home\.fit \.slide::after\{bottom:auto;height:100vh;height:100dvh;-webkit-mask-image:none;mask-image:none\}/);
+  assert.match(css, /\.film-tint \.cloth-box\{-webkit-mask-image:linear-gradient\(to bottom,#000 0,#000 44%,rgba\(0,0,0,\.72\) 68%,transparent 94%\)/);
+  assert.match(css, /\.home\.fit \.hero\{overflow:visible\}/);
 });
 test('cloth: without WebGPU the page keeps its still picture', () => { assert.doesNotThrow(() => { const c = createCloth(); c.attach(null); c.detach(); }); });
 test('cloth: wired to the home page only, waits behind search and the player, and the still picture is the fallback', () => {
