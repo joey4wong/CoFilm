@@ -22,7 +22,7 @@ test('player engine loads only on viewing intent (PLAY, a film page, a touch on 
   assert.doesNotMatch(source,/requestIdleCallback/);
 });
 test('a pending carousel destination survives repeated renders',()=>{const start=source.indexOf('function posterRailIndex('),end=source.indexOf('function fitPosterRail(',start),f=vm.runInNewContext('('+source.slice(start,end).trim()+')',{getComputedStyle:()=>({gap:'20px'})});const list={firstElementChild:{getBoundingClientRect:()=>({width:160})},scrollLeft:0,dataset:{railRestoreIndex:'13'}};assert.equal(f(list),13);delete list.dataset.railRestoreIndex;list.dataset.railTargetIndex='7';assert.equal(f(list),7);});
-function ratingFixture() {const legacyImdbRatings=new Map(),state={ratings:{}},calls={fetch:0};const context={legacyImdbRatings,state,META:'https://example.invalid',fetch:async()=>{calls.fetch++;return{ok:true,json:async()=>({meta:{imdbRating:'7.2'}})}},location:{hash:''},enc:encodeURIComponent,scheduleRender:()=>{},console};return{context,calls,f:fn('function imdbRatingOf(','function ratingsHtml(',context)};}
+function ratingFixture() {const legacyImdbRatings=new Map(),state={ratings:{}},calls={fetch:0};const context={legacyImdbRatings,state,META:'https://example.invalid',fetch:async()=>{calls.fetch++;return{ok:true,json:async()=>({meta:{imdbRating:'7.2'}})}},location:{hash:''},enc:encodeURIComponent,scheduleRender:()=>{},inHero:()=>false,console};return{context,calls,f:fn('function imdbRatingOf(','function ratingsHtml(',context)};}
 test('a TMDB fallback never appears under the IMDb logo',()=>{const{f,calls}=ratingFixture();const it={meta:{id:'tt1',rating:'8.9',imdbRating:null},parsed:{kind:'movie'}};assert.equal(f(it,{}),null);assert.equal(f(it,{imdb:{v:'6.1'}}),'6.1');assert.equal(calls.fetch,0);});
 test('legacy metadata supplements only the actual IMDb source, once',async()=>{const{f,calls,context}=ratingFixture(),it={key:'test',meta:{id:'tt1',rating:'8.9'},parsed:{kind:'movie'}};assert.equal(f(it,{}),null);for(let i=0;i<5;i++)await Promise.resolve();assert.equal(f(it,{}),'7.2');assert.equal(calls.fetch,1);assert.equal(context.legacyImdbRatings.get('tt1'),'7.2');});
 
@@ -344,6 +344,15 @@ test('timeline cards escape names, and show the written title only when there is
 test('the home page and the posters never reveal what was watched',()=>{
   for(const name of ['viewHome','latestCard','card','row']){const s=source.indexOf('function '+name+'('),body=source.slice(s,source.indexOf('\n}\n',s));assert.ok(s>=0);assert.doesNotMatch(body,/progressOf|resumeAt|posOf|isSeen|RESUME|Continue watching/,name);}
 });
+test('Home and a film page draw the same block; Home shows no saved position; the big picture opens nothing',()=>{
+  assert.match(source,/class="hcontent dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it\)\}/);
+  assert.match(source,/class="dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it, resumeAt\(it\)\)\}/);
+  assert.doesNotMatch(source,/hero-link|View details for/);
+  const {filmBlock}=fnMany(['filmBlock'],{esc:String,I:{},playFile:it=>it.files[0],isSeen:()=>false,trailerOf:()=>({key:'abcdefg'}),titleBlock:()=>'[title]',metaRow:()=>'[facts]',ratingsHtml:()=>'[ratings]',title:()=>'X',fmtTime:t=>'0:'+t});
+  const it={key:'k',meta:{desc:'Story'},files:[{id:'f1'}]},home=filmBlock(it),page=filmBlock(it,{t:42});
+  for(const part of ['[title][facts][ratings]','Story','data-play="f1"','TRAILER','data-seen'])assert.ok(home.includes(part)&&page.includes(part),part);
+  assert.ok(home.includes('PLAY')); assert.doesNotMatch(home,/RESUME|data-restart/); assert.ok(page.includes('RESUME 0:42')&&page.includes('data-restart'));
+});
 test('Recently added keeps the seven newest films, joined by a light that takes turns',()=>{
   assert.match(source,/const LATEST_COUNT = 7;/); assert.match(source,/byAdded\.slice\(0, LATEST_COUNT\), \{ latest: true \}/);
   assert.match(source,/--turn:\$\{i % 3\}/);
@@ -370,11 +379,11 @@ test('the file name is a faint line at the very end of a film page, and matching
   for(const s of [source,html,css])assert.doesNotMatch(s,/Fix match|data-fix|fixOf|saveFix|fixlink|id="fix"/);
 });
 test('a film page: year, genre, runtime and 4K on one line, the three ratings below, no info panel',()=>{
-  const {metaRow}=fnMany(['metaRow'],{esc:String,I:{star:'STAR',cal:''},quality:()=>'4K',yearOf:()=>'2026',fmtRuntime:r=>r?'2h 21m':''});
+  const {metaRow}=fnMany(['metaRow'],{esc:String,I:{cal:''},quality:()=>'4K',yearOf:()=>'2026',fmtRuntime:r=>r?'2h 21m':''});
   const it={meta:{rating:'7.7',genres:['Thriller'],runtime:'141'},files:[{}]},text=h=>h.replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
-  assert.equal(text(metaRow(it,true)),'|2026|Thriller|2h 21m|4K|'); assert.match(metaRow(it),/STAR7\.7/); assert.doesNotMatch(metaRow(it),/2h 21m/);
-  assert.equal(text(metaRow({meta:{},files:[{}]},true)),'|2026|4K|');
-  assert.match(source,/metaRow\(it, true\)\}\$\{ratingsHtml\(it\)\}/); assert.doesNotMatch(source,/infobox/);
+  assert.equal(text(metaRow(it)),'|2026|Thriller|2h 21m|4K|'); assert.doesNotMatch(metaRow(it),/7\.7/);
+  assert.equal(text(metaRow({meta:{},files:[{}]})),'|2026|4K|');
+  assert.match(source,/metaRow\(it\)\}\$\{ratingsHtml\(it\)\}/); assert.doesNotMatch(source,/infobox/);
 });
 test('Rotten Tomatoes icon follows the site: rotten under 60%, certified only when the site says so',()=>{
   const rtByAudience=fn('function rtByAudience(','// Rotten Tomatoes\' own icons',{});

@@ -1,15 +1,15 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=184';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=184';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=184';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=184';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=184';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=184';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=184';
-import { applyGlass } from './lib/glass.mjs?v=184';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=184';
-import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=184';
-import { createLetterboxd } from './lib/letterboxd.mjs?v=184';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=184';
+import { $, esc, LS, toast } from './lib/base.mjs?v=185';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=185';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=185';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=185';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=185';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=185';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=185';
+import { applyGlass } from './lib/glass.mjs?v=185';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=185';
+import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=185';
+import { createLetterboxd } from './lib/letterboxd.mjs?v=185';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=185';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 // API keys are shared through OneDrive; the TMDB key also has a copy on this device, because nearly every page needs it at once.
@@ -338,21 +338,19 @@ function progressOf(it) {
 const I = {
   yt: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="#ff0033" stroke="none"/><path d="M10 9v6l5-3z" fill="#fff" stroke="none"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
-  star: '<svg class="star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.6L19 7.5"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   restart: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg>',
 };
-// On a film's own page the ratings have a line of their own, so this one trades the star for the runtime.
-function metaRow(it, own = false) {
+// Year, genre, runtime and quality. The ratings have a line of their own below.
+function metaRow(it) {
   const m = it.meta || {}, g = (m.genres || [])[0];
   const q = quality(it.files[0]);
   const parts = [];
-  if (m.rating && !own) parts.push(`<span>${I.star}${esc(m.rating)}</span>`);
   if (yearOf(it)) parts.push(`<span>${I.cal}${esc(yearOf(it))}</span>`);
   if (g) parts.push(`<span>${esc(g)}</span>`);
-  if (own && fmtRuntime(m.runtime)) parts.push(`<span>${esc(fmtRuntime(m.runtime))}</span>`);
+  if (fmtRuntime(m.runtime)) parts.push(`<span>${esc(fmtRuntime(m.runtime))}</span>`);
   if (q) parts.push(`<span class="tag">${q}</span>`);
   return `<div class="metarow">${parts.join('<span class="dot"></span>')}</div>`;
 }
@@ -438,10 +436,7 @@ function viewHome() {
   if (hero.idx >= hero.list.length) hero.idx = 0;
   const slides = hero.list.map((it, i) => `<div class="slide ${i === hero.idx ? 'on' : ''}" data-i="${i}" aria-hidden="${i !== hero.idx}" ${i === hero.idx ? '' : 'inert'}>
       ${artBg(it)}
-      <a class="hero-link" href="#/t/${enc(it.key)}" aria-label="View details for ${esc(title(it))}"></a>
-      <div class="hcontent">${titleBlock(it)}${metaRow(it)}<p class="desc">${esc(it.meta?.desc || '')}</p>
-        <div class="hbtns"><button class="pill" data-play-item="${esc(it.key)}">${I.play}PLAY</button>
-        </div></div></div>`).join('');
+      <div class="hcontent dleft" data-film="${esc(it.key)}">${filmBlock(it)}</div></div>`).join('');
   return `<div class="home${hero.list.length ? ' fit' : ''}">${hero.list.length ? `<section class="hero">${slides}
       <div class="dots" data-hero-controls role="group" aria-label="Slideshow navigation">${hero.list.map((_, i) => `<button type="button" data-slide="${i}" class="${i === hero.idx ? 'on' : ''}" aria-current="${i === hero.idx}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
@@ -590,7 +585,9 @@ function cachedRemote(ck, fresh, load, { done, fail } = {}) {
   return c || null;
 }
 const WEEK = 7 * 864e5;
-const onPage = it => () => { if (location.hash.includes(enc(it.key))) render(); };
+// A film is on screen on its own page, and on Home while it is one of the big pictures.
+const inHero = it => routeInfo().name === 'home' && hero.list.some(x => x.key === it.key);
+const onPage = it => () => { if (location.hash.includes(enc(it.key))) render(); else if (inHero(it)) scheduleRender(); };
 function creditsOf(it) {
   const id = it.meta?.id; if (!id) return null;
   return cachedRemote('tmdbc:' + id, c => c?.v === 3 && Date.now() - (c.t || 0) < WEEK, async () => {
@@ -677,7 +674,7 @@ function imdbRatingOf(it, ratings) {
     fetch(`${META}/meta/${it.parsed.kind}/${id}.json`).then(r => { if (!r.ok) throw Error('IMDb supplement returned ' + r.status); return r.json(); }).then(j => {
       const value = j.meta?.imdbRating, n = Number(value);
       legacyImdbRatings.set(id, n > 0 && n <= 10 ? String(value) : null);
-      if (location.hash.includes(enc(it.key))) scheduleRender();
+      if (location.hash.includes(enc(it.key)) || inHero(it)) scheduleRender();
     }).catch(e => console.warn('IMDb supplement', e));
   }
   return legacyImdbRatings.get(id);
@@ -692,11 +689,11 @@ function ratingsHtml(it) {
   const dbU = r.db?.u || `https://search.douban.com/movie/subject_search?search_text=${id || q}`;
   const ICON = {
     imdb: '<b class="ic imdbmark">IMDb</b>',
-    douban: '<img class="ic app" src="douban.png?v=184" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
+    douban: '<img class="ic app" src="douban.png?v=185" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
   };
   const a = (cls, icon, label, val, url) => `<a class="rate ${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label + (val ? ': ' + val : ''))}">${icon}<span>${esc(val || '–')}</span></a>`;
   const dbLabel = r.db?.status === 'unrated' ? 'Douban: No rating yet' : r.db?.status === 'unavailable' ? (r.db?.v ? 'Douban: Last available rating; refresh unavailable' : 'Douban: Rating temporarily unavailable') : r.db?.v ? 'Douban' : r.db?.u ? 'Douban: Rating not yet verified' : 'Douban: Search for this title';
-  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=184" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
+  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=185" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
 }
 
 // A film with too few reviews has no critics score; the audience's then stands in, always with the audience's popcorn icon.
@@ -705,7 +702,7 @@ function rtByAudience(rt) { return !rt?.v && !!rt?.a; }
 function rtIcon(rt) {
   const audience = rtByAudience(rt), pct = parseInt((audience ? rt.a : rt?.v) || '', 10);
   const kind = isNaN(pct) ? 'empty' : audience ? (pct < 60 ? 'spilled' : 'popcorn') : pct < 60 ? 'rotten' : rt.c ? 'certified' : 'fresh';
-  return `<img class="ic" src="rt-${kind}.svg?v=184" alt="" width="22" height="22">`;
+  return `<img class="ic" src="rt-${kind}.svg?v=185" alt="" width="22" height="22">`;
 }
 
 // The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four. It stands after the Douban score.
@@ -717,7 +714,7 @@ function starsHtml(n) {
 }
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=184" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
+  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=185" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------
@@ -744,10 +741,24 @@ document.addEventListener('error', e => {
   img.replaceWith(holder.content.firstElementChild);
 }, true);
 
+// Title, facts, ratings, story and buttons: the same block on Home's big picture and on a film's own page.
+// Home passes no `resume`: it never shows how far a film was watched (PLAY still continues from there).
+function filmBlock(it, resume = null) {
+  const f = playFile(it), seen = isSeen(it), tr = trailerOf(it);
+  return `${titleBlock(it)}${metaRow(it)}${ratingsHtml(it)}
+      <p class="desc">${esc(it.meta?.desc || 'No details found for this title.')}</p>
+      <div class="hbtns">
+        <button class="pill" data-play="${esc(f.id)}">${I.play}${resume ? 'RESUME ' + fmtTime(resume.t) : 'PLAY'}</button>
+        ${resume ? `<button class="glass-action restart lg" data-play="${esc(f.id)}" data-restart aria-label="Start over" title="Start over">${I.restart}</button>` : ''}
+        ${tr?.key ? `<a class="glass-action trailer lg" href="https://www.youtube.com/watch?v=${esc(tr.key)}" target="_blank" rel="noopener" data-trailer="${esc(tr.key)}" data-trailer-title="${esc(title(it))}">${I.yt}TRAILER</a>` : ''}
+        <button type="button" class="glass-action restart seen lg${seen ? ' on' : ''}" data-seen aria-pressed="${seen}" aria-label="Watched" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${I.check}</button>
+      </div>
+      ${it.files.length > 1 ? `<div class="versions" role="group" aria-label="Version">${it.files.map(x => `<button type="button" class="version${x === f ? ' on' : ''}" data-version="${esc(x.id)}" aria-pressed="${x === f}" title="${esc(x.name)}">${esc([heightLabel(videoHeight(x)), fmtSize(x.size)].filter(Boolean).join(' · '))}</button>`).join('')}</div>` : ''}`;
+}
 function viewDetail(key) {
   const it = itemOf(key);
   if (!it) return '<div class="page"><p class="empty">Title not found.</p></div>';
-  const m = it.meta || {}, f = playFile(it), pr = resumeAt(it), resume = !!pr, seen = isSeen(it);
+  const m = it.meta || {}, f = playFile(it);
   setAmbient(bgOf(it));
   const cr = creditsOf(it);
   const people = cr && (cr.cast.length || cr.crew.length)
@@ -758,15 +769,7 @@ function viewDetail(key) {
     : castPlaceholder(p.n);
   const subsTxt = f.subs.length ? 'Subtitles: ' + f.subs.map(s => s.name.split('.').pop().toUpperCase()).join('/') : '';
   return `<div class="detail fit">${artBg(it)}
-    <div class="dtop"><div class="dleft">${titleBlock(it)}${metaRow(it, true)}${ratingsHtml(it)}
-      <p class="desc">${esc(m.desc || 'No details found for this title.')}</p>
-      <div class="hbtns">
-        <button class="pill" data-play="${esc(f.id)}">${I.play}${resume ? 'RESUME ' + fmtTime(pr.t) : 'PLAY'}</button>
-        ${resume ? `<button class="glass-action restart lg" data-play="${esc(f.id)}" data-restart aria-label="Start over" title="Start over">${I.restart}</button>` : ''}
-        ${(() => { const tr = trailerOf(it); return tr?.key ? `<a class="glass-action trailer lg" href="https://www.youtube.com/watch?v=${esc(tr.key)}" target="_blank" rel="noopener" data-trailer="${esc(tr.key)}" data-trailer-title="${esc(title(it))}">${I.yt}TRAILER</a>` : ''; })()}
-        <button type="button" class="glass-action restart seen lg${seen ? ' on' : ''}" data-seen aria-pressed="${seen}" aria-label="Watched" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${I.check}</button>
-      </div>
-      ${it.files.length > 1 ? `<div class="versions" role="group" aria-label="Version">${it.files.map(x => `<button type="button" class="version${x === f ? ' on' : ''}" data-version="${esc(x.id)}" aria-pressed="${x === f}" title="${esc(x.name)}">${esc([heightLabel(videoHeight(x)), fmtSize(x.size)].filter(Boolean).join(' · '))}</button>`).join('')}</div>` : ''}
+    <div class="dtop"><div class="dleft" data-film="${esc(it.key)}">${filmBlock(it, resumeAt(it))}
     </div></div>
     ${people.length ? `<section class="row cast-section"><h2>Cast</h2><div class="cast-shell"><div class="cast" id="cast-list" tabindex="0" role="region" aria-label="Cast and crew">${people.map(p => { const inner = `${face(p)}<div class="n">${esc(p.n)}</div><div class="r">${esc(p.r)}</div>`; const full = esc(p.n + (p.r ? ', ' + p.r : '')); return p.i ? `<a class="person" href="#/person/${p.i}" aria-label="${full}" title="${full}">${inner}</a>` : `<div class="person" title="${full}">${inner}</div>`; }).join('')}</div>${railArrows('cast', 'data-cast-scroll="-1"', 'data-cast-scroll="1"', 'cast', 'cast-list')}</div></section>` : ''}
     <p class="fileinfo">${[f.name, fmtSize(f.size), f.video?.width ? f.video.width + '×' + f.video.height : '', f.video?.fourCC, subsTxt].filter(Boolean).map(esc).join(' · ')}</p></div>`;
@@ -829,7 +832,7 @@ function render() {
   if (keepScroll && html === lastHtml) { if (!$('#search').hidden) renderSearch(); return; }
   lastHtml = html;
   stopHelix();
-  closeTrailer();                                                  // leaving the page also stops its trailer
+  if (!keepScroll) closeTrailer();                                 // leaving the page also stops its trailer; new data on the same page does not
   const y = scrollY;
   const castIndex = keepScroll ? castStartIndex($('.cast')) : 0;
   const railSections = '.browse-section';
@@ -904,7 +907,7 @@ function warmHero() {
   heroWarmKey = key;
   setTimeout(async () => { for (let i = 0; i < hero.list.length; i++) await decodeImage(slideImage(i)); }, 1500);
 }
-function startHero() { stopHero(); if (hero.list.length > 1) hero.timer = setInterval(() => showSlide(hero.idx + 1), 28000); }
+function startHero() { stopHero(); if (hero.list.length > 1) hero.timer = setInterval(() => { if ($('#trailer').hidden && $('#player').hidden) showSlide(hero.idx + 1); }, 28000); }
 function stopHero() { clearInterval(hero.timer); }
 // Swipe the hero artwork left/right to change slides (vertical scrolling and taps are untouched).
 let heroTouch = null, heroSwipedAt = 0;
@@ -921,7 +924,7 @@ document.addEventListener('touchend', e => {
   startHero();
 }, { passive: true });
 document.addEventListener('touchcancel', () => { if (heroTouch) { heroTouch = null; startHero(); } }, { passive: true });
-// A swipe must never also open the film under the finger.
+// A swipe must never also press the link or button under the finger.
 document.addEventListener('click', e => {
   if (performance.now() - heroSwipedAt < 500 && e.target.closest?.('.hero')) { e.preventDefault(); e.stopPropagation(); }
 }, true);
@@ -1075,7 +1078,7 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- events ----------
-document.addEventListener('pointerdown', e => { if (e.target.closest?.('[data-play],[data-play-item]')) warmPlayer(); }, { passive: true });
+document.addEventListener('pointerdown', e => { if (e.target.closest?.('[data-play]')) warmPlayer(); }, { passive: true });
 document.addEventListener('click', e => {
   const t = e.target;
   const trailer = t.closest?.('[data-trailer]');
@@ -1087,7 +1090,7 @@ document.addEventListener('click', e => {
     e.preventDefault(); e.stopPropagation();
     const slide = t.closest('[data-slide]');
     if (slide) { showSlide(+slide.dataset.slide); startHero(); }
-    return; // The surrounding padding is a safe zone, never a movie link.
+    return;
   }
   const railArrow = t.closest('[data-row-next],[data-row-prev]');
   if (railArrow) {
@@ -1113,14 +1116,13 @@ document.addEventListener('click', e => {
   }
   const pl = t.closest('[data-play]');
   if (pl) { e.preventDefault(); closeSearch(); play(pl.dataset.play, pl.hasAttribute('data-restart')); return; }
-  const pi = t.closest('[data-play-item]');
-  if (pi) { const it = itemOf(pi.dataset.playItem); if (it) play(playFile(it).id); return; }
-  const here = routeInfo().name === 'detail' && t.closest('[data-seen],[data-version]') ? itemOf(routeInfo().arg) : null;
+  const own = t.closest('[data-seen],[data-version]')?.closest('[data-film]'), here = own && itemOf(own.dataset.film);
   if (here) {
+    const block = `[data-film="${CSS.escape(here.key)}"] `;
     const ver = t.closest('[data-version]')?.dataset.version;
-    if (ver) { LS.set('ver:' + here.key, { id: ver, at: Date.now() }); render(); keepFocus(`[data-version="${CSS.escape(ver)}"]`); return; }
+    if (ver) { LS.set('ver:' + here.key, { id: ver, at: Date.now() }); render(); keepFocus(block + `[data-version="${CSS.escape(ver)}"]`); return; }
     const on = !isSeen(here);
-    setSeen(here, on); render(); keepFocus('[data-seen]'); toast(on ? 'Marked as watched' : 'Marked as unwatched', 2000);
+    setSeen(here, on); render(); keepFocus(block + '[data-seen]'); toast(on ? 'Marked as watched' : 'Marked as unwatched', 2000);
     return;
   }
   const sub = t.closest('[data-sub-shift]');
