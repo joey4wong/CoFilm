@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { coverRect, sheetSize, createCloth } from '../lib/cloth.mjs';
+import { coverRect, sheetSize, newTable, createCloth } from '../lib/cloth.mjs';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const dir = 'vendor/html-in-canvas-polyfill/1.1.22/';
 
@@ -82,4 +82,24 @@ test('cloth: a release that never arrives does not leave the cloth pulled aside'
     pull(); cloth.detach(); assert.deepEqual(sent, [['pointercancel', 7]], 'another page');
     sent.length = 0; fire('blur'); fire('pointermove', { buttons: 0 }); assert.deepEqual(sent, [], 'nothing held, nothing to let go');
   } finally { for (const n of names) if (saved[n]) Object.defineProperty(globalThis, n, saved[n]); else delete globalThis[n]; }
+});
+test('cloth: a nearly square window made narrower or wider keeps its picture whole', async () => {
+  const { plugin, meta } = await import('../' + dir + 'cloth.esm.js'), had = Object.getOwnPropertyDescriptor(globalThis, 'GPUBufferUsage');
+  Object.defineProperty(globalThis, 'GPUBufferUsage', { value: { UNIFORM: 64, COPY_DST: 8 }, configurable: true });
+  try {
+    const tables = [], thing = () => ({ createView: () => ({}), destroy() {} });
+    const device = new Proxy({}, { get: (_, name) => name === 'then' ? undefined : name === 'queue' ? { writeBuffer() {}, writeTexture() {} } : name === 'createShaderModule' ? () => ({ getCompilationInfo: async () => ({ messages: [] }) })
+      : d => { if (d?.label === 'hic-cloth-points') tables.push([d.size.width, d.size.height]); return thing(); } });
+    const pass = { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }, document = { addEventListener() {}, removeEventListener() {}, documentElement: {}, defaultView: {} };
+    const cloth = await plugin.create({ device, format: 'bgra8unorm', canvas: { ownerDocument: document, clientWidth: 1, clientHeight: 1 }, source: {}, viewport: () => ({}), requestRender() {}, listen() {} }, { ...meta.defaults, wind: .14 });
+    let now = 0;
+    const at = (w, fresh) => { const s = sheetSize(w, 986), view = {}; if (fresh) newTable(cloth, now, view); cloth.render({ now: now += 16, width: 100, height: 100, cssWidth: s.w, cssHeight: s.h, sourceReady: true, encoder: { beginRenderPass: () => pass }, sourceView: view, destinationView: {} }); return tables.at(-1); };
+    assert.deepEqual(at(1000), [36, 35]);
+    assert.deepEqual(at(972), [36, 35], 'the engine still has this fault; without it newTable() can go');
+    assert.deepEqual(at(1000, true), [36, 35]);
+    assert.deepEqual(at(972, true), [35, 36]);
+    assert.deepEqual(at(1000, true), [36, 35]);
+    cloth.destroy();
+  } finally { if (had) Object.defineProperty(globalThis, 'GPUBufferUsage', had); else delete globalThis.GPUBufferUsage; }
+  assert.match(read('lib/cloth.mjs'), /if \(gpu\.size !== size\) \{ if \(gpu\.size\) newTable\(gpu\.cloth, now, gpu\.view\); gpu\.size = size; \}/);
 });
