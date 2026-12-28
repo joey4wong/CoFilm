@@ -1,13 +1,13 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=178';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=178';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=178';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=178';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=178';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=178';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=178';
-import { applyGlass } from './lib/glass.mjs?v=178';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=178';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=178';
+import { $, esc, LS, toast } from './lib/base.mjs?v=179';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=179';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=179';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=179';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=179';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=179';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=179';
+import { applyGlass } from './lib/glass.mjs?v=179';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=179';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=179';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 const odGet = graph.get;
@@ -684,7 +684,7 @@ function ratingsHtml(it) {
   const dbU = r.db?.u || `https://search.douban.com/movie/subject_search?search_text=${id || q}`;
   const ICON = {
     imdb: '<b class="ic imdbmark">IMDb</b>',
-    douban: '<svg viewBox="0 0 24 24" class="ic"><rect width="24" height="24" rx="5.5" fill="#00b51d"/><text x="12" y="17.6" text-anchor="middle" font-family="PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif" font-weight="700" font-size="15" fill="#fff">\u8c46</text></svg>',
+    douban: '<img class="ic app" src="douban.png?v=179" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
   };
   const a = (cls, icon, label, val, url) => `<a class="rate ${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label + (val ? ': ' + val : ''))}">${icon}<span>${esc(val || '–')}</span></a>`;
   const dbLabel = r.db?.status === 'unrated' ? 'Douban: No rating yet' : r.db?.status === 'unavailable' ? (r.db?.v ? 'Douban: Last available rating; refresh unavailable' : 'Douban: Rating temporarily unavailable') : r.db?.v ? 'Douban' : r.db?.u ? 'Douban: Rating not yet verified' : 'Douban: Search for this title';
@@ -694,7 +694,7 @@ function ratingsHtml(it) {
 // Rotten Tomatoes' own four icons, copied from its site: Certified Fresh, fresh (60% and up), rotten, and no score yet.
 function rtIcon(rt) {
   const pct = parseInt(rt?.v || '', 10), kind = isNaN(pct) ? 'empty' : pct < 60 ? 'rotten' : rt.c ? 'certified' : 'fresh';
-  return `<img class="ic" src="rt-${kind}.svg?v=178" alt="" width="22" height="22">`;
+  return `<img class="ic" src="rt-${kind}.svg?v=179" alt="" width="22" height="22">`;
 }
 
 // The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four. It stands after the Douban score.
@@ -706,7 +706,7 @@ function starsHtml(n) {
 }
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=178" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
+  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=179" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------
