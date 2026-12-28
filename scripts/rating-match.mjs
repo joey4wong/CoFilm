@@ -19,3 +19,8 @@ export function doubanRecord(j, id, now = new Date().toISOString()) {
   const value = j.rating.value;
   return { u: 'https://movie.douban.com/subject/' + id + '/', v: value > 0 ? String(value) : null, n: j.rating.count || 0, g: j.genres || [], status: value > 0 ? 'rated' : 'unrated', checkedAt: now };
 }
+/** Scores on a Rotten Tomatoes film page. c: Certified Fresh, which is the site's decision and not only a matter of the percentage. */
+export function rtRecord(html, url) {
+  const pct = who => { const m = html.match(new RegExp('"' + who + '":\\{[^}]*?"scorePercent":"(\\d+)%"')); return m ? m[1] + '%' : null; };
+  return { u: url, v: pct('criticsScore'), a: pct('audienceScore'), c: /"criticsScore":\{[^}]*?"certified":true/.test(html) };
+}

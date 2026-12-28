@@ -3,7 +3,7 @@
 // computer or open page needed. It must run outside the browser: RT and Douban block in-browser requests (CORS).
 // The workflow log is public: never print titles, IDs, tokens or response bodies.
 import { parseRatings, mergeRatings, ratingDue } from './ratings-store.mjs';
-import { tscore, selectDoubanCandidate, doubanRecord } from './rating-match.mjs';
+import { tscore, selectDoubanCandidate, doubanRecord, rtRecord } from './rating-match.mjs';
 import { FEED_URL, INDEX_URL, parseIndex, parseFeed, findReview, hasRival, reviewRecord, reviewDue, headlineUrl, parseHeadline, parseStars, scoresUrl, scoreSlugs, starsFromScores, DETAILS, detailsDue, keepDetails } from './reviews.mjs';
 import { createJobAuth } from './job-auth.mjs';
 import { createGraph } from '../lib/graph.mjs';
@@ -60,11 +60,7 @@ async function imdbRating(id) {
   const j = await (await get(`https://v3-cinemeta.strem.io/meta/movie/${id}.json`)).json();
   return j.meta?.imdbRating || null;
 }
-async function rtFromPage(url) {
-  const h = await (await get(url)).text();
-  const pct = re => { const m = h.match(re); return m ? m[1] + '%' : null; };
-  return { u: url, v: pct(/"criticsScore":\{[^}]*?"scorePercent":"(\d+)%"/), a: pct(/"audienceScore":\{[^}]*?"scorePercent":"(\d+)%"/) };
-}
+const rtFromPage = async url => rtRecord(await (await get(url)).text(), url);
 async function rtSearch(t) {
   const h = await (await get('https://www.rottentomatoes.com/search?search=' + encodeURIComponent(t.title))).text();
   const rows = [...h.matchAll(/<search-page-media-row([\s\S]*?)<\/search-page-media-row>/g)].map(m => m[1]);
@@ -199,6 +195,17 @@ async function addReviewDetails() {
   console.log(`review details: ${due.length} looked up, ${got.filter(e => e.h).length} headlines, ${got.filter(e => typeof e.n === 'number').length} with stars`);
 }
 
+// Scores saved before Certified Fresh was recorded: look at the page once, without waiting for the film's next refresh.
+async function addCertified() {
+  let n = 0;
+  for (const f of films.values()) {
+    const rec = items[f.id] || prev[f.id]; if (!rec?.rt?.v || !rec.rt.u || typeof rec.rt.c === 'boolean') continue;
+    try { items[f.id] = { ...rec, rt: { ...rec.rt, c: (await rtFromPage(rec.rt.u)).c } }; n++; } catch (e) { console.warn('rt certified', e.message); }
+    await sleep(1000);
+  }
+  if (n) console.log(`certified: ${n} films checked`);
+}
+
 // ---- run ----
 let wd = {}; if (matched.length) try { wd = await wikidata(matched.map(m => m.imdb)); } catch (e) { console.warn('wikidata', e.message); }
 const items = {};
@@ -231,6 +238,7 @@ for (const t of matched) {
   items[t.imdb] = out;
   await sleep(1500);
 }
+try { await addCertified(); } catch (e) { console.warn('certified', e.message); }
 try { await addReviews(); } catch (e) { console.warn('reviews', e.message); }   // never costs the scores
 try { await addReviewDetails(); } catch (e) { console.warn('review details', e.message); }
 if (Object.keys(items).length) {

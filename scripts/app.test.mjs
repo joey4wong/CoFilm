@@ -376,3 +376,7 @@ test('a film page: year, genre, runtime and 4K on one line, the three ratings be
   assert.equal(text(metaRow({meta:{},files:[{}]},true)),'|2026|4K|');
   assert.match(source,/metaRow\(it, true\)\}\$\{ratingsHtml\(it\)\}/); assert.doesNotMatch(source,/infobox/);
 });
+test('Rotten Tomatoes icon follows the site: rotten under 60%, certified only when the site says so',()=>{
+  const icon=fn('function rtIcon(','// The film\'s review on RogerEbert.com',{}), kind=rt=>icon(rt).match(/rt-(\w+)\.svg/)[1];
+  assert.deepEqual([{v:'52%'},{v:'59%',c:true},{v:'60%'},{v:'91%',c:false},{v:'89%',c:true},{v:null},undefined].map(kind),['rotten','rotten','fresh','fresh','certified','empty','empty']);
+});
