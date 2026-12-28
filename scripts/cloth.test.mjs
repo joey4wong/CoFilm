@@ -62,3 +62,24 @@ test('cloth: a window made narrow and wide again gets its cloth back, on Home an
     }
   } finally { for (const n of names) if (saved[n]) Object.defineProperty(globalThis, n, saved[n]); else delete globalThis[n]; }
 });
+test('cloth: a release that never arrives does not leave the cloth pulled aside', () => {
+  const names = ['window', 'navigator', 'document', 'matchMedia', 'addEventListener', 'ResizeObserver', 'MutationObserver', 'IntersectionObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'PointerEvent'];
+  const saved = Object.getOwnPropertyDescriptors(globalThis), set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const node = () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => true }, style: {}, setAttribute() {}, append() {}, remove() {}, clientWidth: 1000, clientHeight: 800 });
+  try {
+    const on = {}, sent = [], el = { ...node(), querySelector: () => null, prepend() {} };
+    set('window', globalThis); set('navigator', { gpu: { requestAdapter: () => new Promise(() => {}) } }); set('matchMedia', () => ({ matches: false, addEventListener() {} }));
+    set('addEventListener', (type, f) => (on[type] ||= []).push(f));
+    for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver']) set(name, class { observe() {} disconnect() {} });
+    set('requestAnimationFrame', () => 1); set('cancelAnimationFrame', () => {}); set('getComputedStyle', () => ({ backgroundImage: 'none' }));
+    set('PointerEvent', class { constructor(type, o) { Object.assign(this, { type }, o); } });
+    set('document', { createElement: node, documentElement: node(), querySelector: () => el, dispatchEvent: e => sent.push([e.type, e.pointerId]) });
+    const cloth = createCloth(); cloth.attach(el);
+    const fire = (type, o = {}) => (on[type] || []).forEach(f => f({ type, pointerId: 7, button: 0, buttons: 1, clientX: 0, clientY: 0, target: {}, composedPath: () => [el], ...o }));
+    const pull = () => { sent.length = 0; fire('pointerdown'); fire('pointermove', { clientX: 90 }); assert.deepEqual(sent, []); };
+    pull(); fire('blur'); assert.deepEqual(sent, [['pointercancel', 7]], 'another window in front');
+    pull(); fire('pointermove', { clientX: 95, buttons: 0 }); assert.deepEqual(sent, [['pointercancel', 7]], 'the mouse comes back with no button down');
+    pull(); cloth.detach(); assert.deepEqual(sent, [['pointercancel', 7]], 'another page');
+    sent.length = 0; fire('blur'); fire('pointermove', { buttons: 0 }); assert.deepEqual(sent, [], 'nothing held, nothing to let go');
+  } finally { for (const n of names) if (saved[n]) Object.defineProperty(globalThis, n, saved[n]); else delete globalThis[n]; }
+});
