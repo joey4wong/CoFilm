@@ -44,3 +44,21 @@ test('cloth: on a film page the empty space of the cast row can be pulled, and a
   assert.match(src, /^ +if \(!w \|\| !h\) return;$/m);                                            // code, not the tail of a comment
   assert.match(css, /\.cloth-on :is\(\.desc,\.fileinfo span,div\.person\)\{cursor:auto\}/);
 });
+test('cloth: a window made narrow and wide again gets its cloth back, on Home and on a film page', async () => {
+  const saved = Object.getOwnPropertyDescriptors(globalThis), names = ['window', 'navigator', 'document', 'matchMedia', 'addEventListener', 'ResizeObserver', 'MutationObserver', 'IntersectionObserver', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle'];
+  const set = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const node = () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: {}, setAttribute() {}, append() {}, remove() {}, clientWidth: 1000, clientHeight: 800 });
+  try {
+    for (const page of ['.hero', '.detail']) {
+      const changed = [], narrow = { matches: false, addEventListener: (_, f) => changed.push(f) }; let hung = 0;
+      const el = { ...node(), querySelector: () => null, prepend() { hung++; } };
+      set('window', globalThis); set('navigator', { gpu: { requestAdapter: () => new Promise(() => {}) } }); set('matchMedia', () => narrow); set('addEventListener', () => {});
+      for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver']) set(name, class { observe() {} disconnect() {} });
+      set('requestAnimationFrame', () => 1); set('cancelAnimationFrame', () => {}); set('getComputedStyle', () => ({ backgroundImage: 'none' }));
+      set('document', { createElement: node, documentElement: node(), querySelector: s => s.split(',').includes(page) ? el : null });
+      createCloth().attach(el); assert.equal(hung, 1);
+      narrow.matches = true; changed.forEach(f => f()); assert.equal(hung, 1);
+      narrow.matches = false; changed.forEach(f => f()); assert.equal(hung, 2, page);
+    }
+  } finally { for (const n of names) if (saved[n]) Object.defineProperty(globalThis, n, saved[n]); else delete globalThis[n]; }
+});

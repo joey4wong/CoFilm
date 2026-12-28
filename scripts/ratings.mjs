@@ -195,17 +195,6 @@ async function addReviewDetails() {
   console.log(`review details: ${due.length} looked up, ${got.filter(e => e.h).length} headlines, ${got.filter(e => typeof e.n === 'number').length} with stars`);
 }
 
-// Scores saved before Certified Fresh was recorded: look at the page once, without waiting for the film's next refresh.
-async function addCertified() {
-  let n = 0;
-  for (const f of films.values()) {
-    const rec = items[f.id] || prev[f.id]; if (!rec?.rt?.v || !rec.rt.u || typeof rec.rt.c === 'boolean') continue;
-    try { items[f.id] = { ...rec, rt: { ...rec.rt, c: (await rtFromPage(rec.rt.u)).c } }; n++; } catch (e) { console.warn('rt certified', e.message); }
-    await sleep(1000);
-  }
-  if (n) console.log(`certified: ${n} films checked`);
-}
-
 // ---- run ----
 let wd = {}; if (matched.length) try { wd = await wikidata(matched.map(m => m.imdb)); } catch (e) { console.warn('wikidata', e.message); }
 const items = {};
@@ -238,7 +227,6 @@ for (const t of matched) {
   items[t.imdb] = out;
   await sleep(1500);
 }
-try { await addCertified(); } catch (e) { console.warn('certified', e.message); }
 try { await addReviews(); } catch (e) { console.warn('reviews', e.message); }   // never costs the scores
 try { await addReviewDetails(); } catch (e) { console.warn('review details', e.message); }
 if (Object.keys(items).length) {
