@@ -397,3 +397,13 @@ test('Rotten Tomatoes icon follows the site: rotten under 60%, certified only wh
   assert.deepEqual([{v:null,a:'67%'},{v:null,a:'60%'},{v:null,a:'59%'},{v:'52%',a:'90%'},{v:null,a:null}].map(kind),['popcorn','popcorn','spilled','rotten','empty']);
   for(const k of ['popcorn','spilled'])assert.match(fs.readFileSync(new URL(`../rt-${k}.svg`,import.meta.url),'utf8'),/^<svg /);
 });
+test('phones: the poster stays behind the whole page like on a computer, and its shade moves with the text',()=>{
+  const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
+  const wall=css.slice(css.indexOf('@media (max-width:820px) and (max-aspect-ratio:1/1){'));
+  assert.match(wall,/:is\(\.art-tall,\.has-wall\)\{position:fixed;inset:0 0 auto 0;height:100vh;height:100lvh;-webkit-mask-image:none;mask-image:none\}/);
+  assert.match(wall,/\.detail > \.bg:is\(\.art-tall,\.has-wall\)::after\{content:none\}/);
+  assert.match(wall,/\.home:has\(\.slide\.on > \.bg:is\(\.art-tall,\.has-wall\)\) \.rows::before\{opacity:1\}/);
+  const scroll=css.slice(css.indexOf('@media (max-width:820px),(max-height:699.98px){'));
+  assert.match(scroll,/\.dleft \.desc\{max-height:9\.9em;overflow-y:auto/);
+  assert.match(scroll,/\.person :is\(\.n,\.r\)\{white-space:nowrap/);
+});

@@ -461,6 +461,8 @@ a.person:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4p
    3) Otherwise the 16:9 backdrop is shown WHOLE across the top (never a centre crop), and the text sits below it. */
 @media (max-width:820px) and (max-aspect-ratio:1/1){
   .film-tint :is(.slide .bg,.detail > .bg).has-wall{background-image:var(--wall)!important;background-size:cover;background-position:center 18%}
+  /* As on a computer, the poster fills the whole screen, also behind Recently added and Cast: it stays still while the page scrolls over it. */
+  .film-tint :is(.hero .slide .bg,.detail > .bg):is(.art-tall,.has-wall){position:fixed;inset:0 0 auto 0;height:100vh;height:100lvh;-webkit-mask-image:none;mask-image:none}
   .film-tint .hero{min-height:max(calc(56.25vw + 366px),78vh)}
   .film-tint .slide{justify-content:flex-start}
   .film-tint .slide .hcontent{padding-top:calc(56.25vw - 28px)}
@@ -471,12 +473,15 @@ a.person:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4p
   .film-tint .detail .bg:not(.art-tall):not(.has-wall)::after{background:linear-gradient(180deg,rgba(5,5,8,.38),transparent 22%)}
   .film-tint .detail:not(:has(> .bg:is(.art-tall,.has-wall))) .dtop{min-height:0;justify-content:flex-start;padding-top:calc(56.25vw - 28px)}
   /* Walls: the top ~45% of the screen belongs to the poster; the title, text and PLAY start below it and the poster
-     keeps running behind them, fading out only near the bottom of the screen. */
-  .film-tint :is(.slide .bg,.detail > .bg):is(.art-tall,.has-wall){-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 54%,rgba(0,0,0,.72) 76%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 54%,rgba(0,0,0,.72) 76%,transparent 100%)}
+     keeps running behind them. */
   .film-tint .detail:has(> .bg:is(.art-tall,.has-wall)) .dtop{min-height:0;justify-content:flex-start;padding-top:max(150px,46vh)}
-  /* Walls: keep text readable on light posters with a soft shade behind the lower half (no hard edge). */
-  .film-tint .detail .bg:is(.art-tall,.has-wall)::after{background:linear-gradient(180deg,rgba(5,5,8,.42),rgba(5,5,8,.04) 20%,rgba(5,5,8,.12) 36%,rgba(5,5,8,.5) 52%,rgba(5,5,8,.66) 78%,rgba(5,5,8,.5))}
-  .film-tint .slide:has(> .bg:is(.art-tall,.has-wall))::after{background:linear-gradient(180deg,rgba(5,5,8,.42),rgba(5,5,8,.04) 20%,rgba(5,5,8,.12) 36%,rgba(5,5,8,.5) 52%,rgba(5,5,8,.66) 78%,rgba(5,5,8,.5))}
+  /* Walls: keep text readable on light posters with a soft shade behind the lower half (no hard edge). The shade belongs to the
+     page, not to the poster, so it moves with the text when the page scrolls. */
+  .film-tint .detail > .bg:is(.art-tall,.has-wall)::after{content:none}
+  .film-tint .detail:has(> .bg:is(.art-tall,.has-wall))::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(5,5,8,.42),rgba(5,5,8,.04) 20vh,rgba(5,5,8,.12) 36vh,rgba(5,5,8,.5) 52vh,rgba(5,5,8,.66) 78vh)}
+  .home .rows::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(5,5,8,.5),rgba(5,5,8,.62) 90px);opacity:0;transition:opacity .9s ease}
+  .home:has(.slide.on > .bg:is(.art-tall,.has-wall)) .rows::before{opacity:1}
+  .film-tint .slide:has(> .bg:is(.art-tall,.has-wall))::after{background:linear-gradient(180deg,rgba(5,5,8,.42),rgba(5,5,8,.04) 20%,rgba(5,5,8,.12) 36%,rgba(5,5,8,.5) 52%,rgba(5,5,8,.66) 78%,rgba(5,5,8,.5));-webkit-mask-image:none;mask-image:none}
 }
 
 /* While search is open the page behind it is covered; stop painting the big blurred colour layer (iPhone Safari struggles
@@ -624,13 +629,17 @@ html.movies-dark #ambient{display:none!important}
   .home.fit .hcontent{bottom:146px;max-height:calc(100% - 238px)}
   .home.fit .tname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
-/* Phones and low windows scroll: the big picture grows with the film's text (all slides share the tallest one's height), and a
-   long story scrolls inside six lines. */
+/* Phones and low windows scroll: the big picture grows with the film's text (all slides share the tallest one's height). As on
+   a computer, a long story scrolls inside its own lines (six), names in Cast take one line, and the page ends just below its last row. */
 @media (max-width:820px),(max-height:699.98px){
   .hero{display:grid;height:auto}
   .slide{position:relative;inset:auto;grid-area:1/1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
   .slide .hcontent{position:relative;left:auto;right:auto;bottom:auto;width:auto;max-width:none;padding:110px var(--pad) 32px}
-  .slide .desc{max-height:9.9em;overflow-y:auto;scrollbar-width:none}
+  .dleft .desc{max-height:9.9em;overflow-y:auto;scrollbar-width:none}
+  .person :is(.n,.r){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home .rows{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  .home .row,.detail > .cast-section{margin-bottom:12px}
+  .detail .fileinfo{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
 @media (min-width:821px) and (max-height:699.98px){.slide .hcontent{max-width:calc(760px + 2 * var(--pad));padding-bottom:140px}}
 #lgdefs{top:0;left:0}   /* the hidden glass filters sat below the page and made it 22px taller than the screen */
