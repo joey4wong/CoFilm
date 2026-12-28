@@ -347,7 +347,7 @@ test('the home page and the posters never reveal what was watched',()=>{
 test('Home and a film page draw the same block; Home shows no saved position; the big picture opens nothing',()=>{
   assert.match(source,/class="hcontent dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it\)\}/);
   assert.match(source,/class="dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it, resumeAt\(it\)\)\}/);
-  assert.doesNotMatch(source,/hero-link|View details for/);
+  assert.doesNotMatch(source,/hero-link|View details for|data-hero-controls|data-slide|class="dots"/);
   const {filmBlock}=fnMany(['filmBlock'],{esc:String,I:{},playFile:it=>it.files[0],isSeen:()=>false,trailerOf:()=>({key:'abcdefg'}),titleBlock:()=>'[title]',metaRow:()=>'[facts]',ratingsHtml:()=>'[ratings]',title:()=>'X',fmtTime:t=>'0:'+t});
   const it={key:'k',meta:{desc:'Story'},files:[{id:'f1'}]},home=filmBlock(it),page=filmBlock(it,{t:42});
   for(const part of ['[title][facts][ratings]','Story','data-play="f1"','TRAILER','data-seen'])assert.ok(home.includes(part)&&page.includes(part),part);
