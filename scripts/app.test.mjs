@@ -355,8 +355,9 @@ test('Home and a film page draw the same block; Home shows no saved position; th
 });
 test('Recently added keeps the seven newest films, joined by a light that takes turns',()=>{
   assert.match(source,/const LATEST_COUNT = 7;/); assert.match(source,/byAdded\.slice\(0, LATEST_COUNT\), \{ latest: true \}/);
-  assert.match(source,/--turn:\$\{i % 3\}/);
+  assert.match(source,/--turn:\$\{i % 4\}/);
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
+  assert.match(css,/@media \(min-width:821px\)\{\.row\.latest \.browse-shell\{--rail-card-width:clamp\(250px,22\.5vw,460px\)\}\}/);
   assert.match(css,/@keyframes day-charge/); assert.match(css,/prefers-reduced-motion:reduce\)\{\.row\.latest/);
 });
 test('home fits one screen on a computer: the row keeps its height, the big picture takes the rest',()=>{
