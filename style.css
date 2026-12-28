@@ -34,7 +34,13 @@ main{min-height:100vh}
 .cloth-box{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .cloth{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:0;transition:opacity .6s ease}
 .cloth.on{opacity:1}
-.cloth-on .slide .bg{visibility:hidden}
+.cloth-on .slide .bg,.cloth-on > .bg{visibility:hidden}
+.cloth-on > .bg::after{visibility:visible}   /* a film page: the shading for the text stays, over the cloth */
+/* A click on Home's picture opens the film; the title and facts let it through, buttons and the story keep their own clicks. */
+.hero-link{position:absolute;inset:0;z-index:1;cursor:pointer;-webkit-user-drag:none}
+.hero-link:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:-6px}
+.hero .hcontent{z-index:2;pointer-events:none}
+.hero .slide.on .hcontent :is(a,button,.rate,.desc){pointer-events:auto}
 .cloth-on{cursor:grab}
 .cloth-on .desc{cursor:auto}
 .cloth-drag,.cloth-drag *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
@@ -413,7 +419,9 @@ html:has(.movies-page--helix){overflow:hidden}
 .film-tint .cloth-box{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}   /* the fade stays still while the cloth moves */
 .film-tint .detail .bg::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
 .film-tint .slide::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06));-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}
-.film-tint .detail .bg{height:max(100vh,760px)}
+.film-tint .detail > :is(.bg,.cloth-box){bottom:auto;height:max(100vh,760px)}
+.film-tint .detail.cloth-on > .bg::after{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}   /* a hidden picture's own fade no longer reaches its shading */
+.detail > .cast-section{position:relative;z-index:2}
 
 /* Trailer: a YouTube window over the page, closed with the same glass button as the player. */
 .trailer-modal{position:fixed;inset:0;z-index:65;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:trailer-in .25s ease}
@@ -651,7 +659,10 @@ html.movies-dark #ambient{display:none!important}
    stands on it. A long story scrolls inside its own few lines (faded at the cut) instead of making the page taller. */
 @media (min-width:821px) and (min-height:700px){
   .detail.fit{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden}
-  .detail.fit .bg{height:100%}
+  /* The picture fills the window exactly as on Home, so opening a film does not move it. */
+  .film-tint .detail.fit > :is(.bg,.cloth-box){height:100%;-webkit-mask-image:none;mask-image:none}
+  .film-tint .detail.fit > .bg{background-position:90% 20%}
+  .film-tint .detail.fit > .bg::after{-webkit-mask-image:none;mask-image:none;background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 34%,rgba(5,5,8,.2) 60%,rgba(5,5,8,.56)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
   .detail.fit .dtop{flex:1 1 0;min-height:0;flex-direction:row;align-items:flex-end;justify-content:flex-start;padding:92px var(--pad) 22px}
   .detail.fit .dleft{max-width:760px;max-height:100%}
   .fit .dleft{display:flex;flex-direction:column;align-items:flex-start}

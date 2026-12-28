@@ -1,16 +1,16 @@
-import { $, esc, LS, toast } from './lib/base.mjs?v=194';
-import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=194';
-import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=194';
-import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=194';
-import { createMicrosoftAuth } from './lib/msauth.mjs?v=194';
-import { createGraph, GRAPH as API } from './lib/graph.mjs?v=194';
-import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=194';
-import { applyGlass } from './lib/glass.mjs?v=194';
-import { createCloth } from './lib/cloth.mjs?v=194';
-import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=194';
-import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=194';
-import { createLetterboxd } from './lib/letterboxd.mjs?v=194';
-import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=194';
+import { $, esc, LS, toast } from './lib/base.mjs?v=195';
+import { VIDEO_EXT, SUB_EXT, parseName, keyOf, compactPerson, libraryMatches, lifeLine, decadeOf, filterMovieFacts, sortMovieFacts, moviesFlowActive, moviePageSlice, videoHeight, heightLabel, byQuality, subtitlesFor } from './lib/catalog.mjs?v=195';
+import { META, tmdbKey, tmdb, metaKey, cachedMetadata, findMeta } from './lib/metadata.mjs?v=195';
+import { initMovieHelix, helixOrder } from './lib/helix.mjs?v=195';
+import { createMicrosoftAuth } from './lib/msauth.mjs?v=195';
+import { createGraph, GRAPH as API } from './lib/graph.mjs?v=195';
+import { SECTIONS, createSync, pruneState, libraryRecord, staleRecords } from './lib/sync.mjs?v=195';
+import { applyGlass } from './lib/glass.mjs?v=195';
+import { createCloth } from './lib/cloth.mjs?v=195';
+import { syncTouchRails, castStartIndex, fitCastRail, setupCastControls, posterRailIndex, fitPosterRails, setupRecommendationControls } from './lib/rails.mjs?v=195';
+import { createKeys, syncTmdbKey, saveTmdbKey } from './lib/keys.mjs?v=195';
+import { createLetterboxd } from './lib/letterboxd.mjs?v=195';
+import { connectPlayer, play, closePlayer, playerShortcut, warmPlayer, savePosition, setSubDelay, shiftSubs } from './lib/player.mjs?v=195';
 const auth = createMicrosoftAuth({ clientId: 'a99291ba-75f8-4d2e-81b7-8e73eed9da5e', redirectUri: 'https://joey4wong.github.io/CoFilm/' });
 const graph = createGraph(auth.getAccessToken);
 // API keys are shared through OneDrive; the TMDB key also has a copy on this device, because nearly every page needs it at once.
@@ -437,6 +437,7 @@ function viewHome() {
   if (hero.idx >= hero.list.length) hero.idx = 0;
   const slides = hero.list.map((it, i) => `<div class="slide ${i === hero.idx ? 'on' : ''}" data-i="${i}" aria-hidden="${i !== hero.idx}" ${i === hero.idx ? '' : 'inert'}>
       ${artBg(it)}
+      <a class="hero-link" href="#/t/${enc(it.key)}" draggable="false" aria-label="View details for ${esc(title(it))}"></a>
       <div class="hcontent dleft" data-film="${esc(it.key)}">${filmBlock(it)}</div></div>`).join('');
   return `<div class="home${hero.list.length ? ' fit' : ''}">${hero.list.length ? `<section class="hero">${slides}</section>` : '<div style="height:130px"></div>'}
     <div class="rows" ${hero.list.length ? '' : 'style="margin-top:0"'}>
@@ -689,11 +690,11 @@ function ratingsHtml(it) {
   const dbU = r.db?.u || `https://search.douban.com/movie/subject_search?search_text=${id || q}`;
   const ICON = {
     imdb: '<b class="ic imdbmark">IMDb</b>',
-    douban: '<img class="ic app" src="douban.png?v=194" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
+    douban: '<img class="ic app" src="douban.png?v=195" alt="" width="22" height="22">',   // Douban's own app icon, from its mobile site
   };
   const a = (cls, icon, label, val, url) => `<a class="rate ${cls}" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label + (val ? ': ' + val : ''))}">${icon}<span>${esc(val || '–')}</span></a>`;
   const dbLabel = r.db?.status === 'unrated' ? 'Douban: No rating yet' : r.db?.status === 'unavailable' ? (r.db?.v ? 'Douban: Last available rating; refresh unavailable' : 'Douban: Rating temporarily unavailable') : r.db?.v ? 'Douban' : r.db?.u ? 'Douban: Rating not yet verified' : 'Douban: Search for this title';
-  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=194" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
+  return `<div class="rates">${a('imdb', ICON.imdb, 'IMDb', imdbV ? imdbV : '', imdbU)}${a('rt', rtIcon(r.rt), rtByAudience(r.rt) ? 'Rotten Tomatoes (audience, no critics score yet)' : 'Rotten Tomatoes (critics)', r.rt?.v || r.rt?.a || '', rtU)}${a('db', ICON.douban, dbLabel, r.db?.v || '', dbU)}${lb?.v ? a('lb', '<img class="ic" src="letterboxd.svg?v=195" alt="" width="22" height="22">', 'Letterboxd (out of 5, via MDBList)', lb.v, lb.u || `https://letterboxd.com/imdb/${id}/`) : ''}${reviewHtml(it)}</div>`;
 }
 
 // A film with too few reviews has no critics score; the audience's then stands in, always with the audience's popcorn icon.
@@ -702,7 +703,7 @@ function rtByAudience(rt) { return !rt?.v && !!rt?.a; }
 function rtIcon(rt) {
   const audience = rtByAudience(rt), pct = parseInt((audience ? rt.a : rt?.v) || '', 10);
   const kind = isNaN(pct) ? 'empty' : audience ? (pct < 60 ? 'spilled' : 'popcorn') : pct < 60 ? 'rotten' : rt.c ? 'certified' : 'fresh';
-  return `<img class="ic" src="rt-${kind}.svg?v=194" alt="" width="22" height="22">`;
+  return `<img class="ic" src="rt-${kind}.svg?v=195" alt="" width="22" height="22">`;
 }
 
 // The film's review on RogerEbert.com (found by the ratings job): the site's thumb, the review's own headline as the link, and its stars out of four. It stands after the Douban score.
@@ -714,7 +715,7 @@ function starsHtml(n) {
 }
 function reviewHtml(it) {
   const r = ratingsOf(it)?.eb; if (!/^https:\/\/www\.rogerebert\.com\/reviews\//.test(r?.u || '')) return '';
-  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=194" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
+  return `<a class="rate review" href="${esc(r.u)}" target="_blank" rel="noopener" title="${esc(r.by === 'Roger Ebert' ? 'Review by Roger Ebert' : r.by ? `Review by ${r.by}, RogerEbert.com` : 'Review on RogerEbert.com')}"><img src="ebert-thumb.svg?v=195" alt="RogerEbert.com" width="24" height="22"><span>${esc(r.h || title(it))}</span>${starsHtml(r.n)}</a>`;
 }
 
 // ---------- Trailer (TMDB videos -> YouTube) ----------
@@ -861,7 +862,7 @@ function render() {
     ensureArtwork();
     applyWalls();
     ensureWalls();
-    cloth.attach(r.name === 'home' ? $('.hero') : null);
+    cloth.attach(r.name === 'home' ? $('.hero') : r.name === 'detail' ? $('.detail') : null);
     if (r.name === 'movies' && !moviesFlowActive(movieView())) {
       const box = document.querySelector('.movies-helix');
       const keys = (box?.dataset.helixKeys || '').split(',').filter(Boolean);
@@ -906,7 +907,7 @@ function warmHero() {
 }
 function startHero() { stopHero(); if (hero.list.length > 1) hero.timer = setInterval(() => { if ($('#trailer').hidden && $('#player').hidden) showSlide(hero.idx + 1); }, 12000); }
 function stopHero() { clearInterval(hero.timer); }
-// The big picture hangs as a sheet of canvas in the wind; the slideshow waits while someone is pulling at it.
+// The big picture of Home and of a film's page hangs as a sheet of canvas in the wind; the slideshow waits while someone is pulling at it.
 const cloth = createCloth({ paused: () => ['#search', '#player', '#setup', '#trailer'].some(s => !$(s).hidden), onGrab: stopHero, onRelease: () => { if (routeInfo().name === 'home') startHero(); } });
 // Swipe the hero artwork left/right to change slides (vertical scrolling and taps are untouched).
 let heroTouch = null, heroSwipedAt = 0;

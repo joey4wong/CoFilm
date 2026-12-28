@@ -344,10 +344,11 @@ test('timeline cards escape names, and show the written title only when there is
 test('the home page and the posters never reveal what was watched',()=>{
   for(const name of ['viewHome','latestCard','card','row']){const s=source.indexOf('function '+name+'('),body=source.slice(s,source.indexOf('\n}\n',s));assert.ok(s>=0);assert.doesNotMatch(body,/progressOf|resumeAt|posOf|isSeen|RESUME|Continue watching/,name);}
 });
-test('Home and a film page draw the same block; Home shows no saved position; the big picture opens nothing',()=>{
+test('Home and a film page draw the same block; Home shows no saved position; a click on the big picture opens the film',()=>{
   assert.match(source,/class="hcontent dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it\)\}/);
   assert.match(source,/class="dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it, resumeAt\(it\)\)\}/);
-  assert.doesNotMatch(source,/hero-link|View details for|data-hero-controls|data-slide|class="dots"/);
+  assert.match(source,/<a class="hero-link" href="#\/t\/\$\{enc\(it\.key\)\}" draggable="false" aria-label="View details for /);
+  assert.doesNotMatch(source,/data-hero-controls|data-slide|class="dots"/);
   const {filmBlock}=fnMany(['filmBlock'],{esc:String,I:{},playFile:it=>it.files[0],isSeen:()=>false,trailerOf:()=>({key:'abcdefg'}),titleBlock:()=>'[title]',metaRow:()=>'[facts]',ratingsHtml:()=>'[ratings]',title:()=>'X',fmtTime:t=>'0:'+t});
   const it={key:'k',meta:{desc:'Story'},files:[{id:'f1'}]},home=filmBlock(it),page=filmBlock(it,{t:42});
   for(const part of ['[title][facts][ratings]','Story','data-play="f1"','TRAILER','data-seen'])assert.ok(home.includes(part)&&page.includes(part),part);

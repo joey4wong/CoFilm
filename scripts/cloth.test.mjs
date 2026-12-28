@@ -27,10 +27,13 @@ test('cloth: the picture fills the window on a computer and fades out, never end
   assert.match(css, /\.home\.fit \.hero\{overflow:visible\}/);
 });
 test('cloth: without WebGPU the page keeps its still picture', () => { assert.doesNotThrow(() => { const c = createCloth(); c.attach(null); c.detach(); }); });
-test('cloth: wired to the home page only, waits behind search and the player, and the still picture is the fallback', () => {
+test('cloth: wired to the home page and film pages, waits behind search and the player, and the still picture is the fallback', () => {
   const app = read('app.js'), css = read('style.css'), src = read('lib/cloth.mjs');
-  assert.match(app, /cloth\.attach\(r\.name === 'home' \? \$\('\.hero'\) : null\)/); assert.match(app, /paused: \(\) => \['#search', '#player', '#setup', '#trailer'\]\.some/); assert.match(app, /onGrab: stopHero/);
-  assert.match(css, /\.cloth-on \.slide \.bg\{visibility:hidden\}/); assert.match(css, /\.cloth\{[^}]*pointer-events:none/);
+  assert.match(app, /cloth\.attach\(r\.name === 'home' \? \$\('\.hero'\) : r\.name === 'detail' \? \$\('\.detail'\) : null\)/); assert.match(app, /paused: \(\) => \['#search', '#player', '#setup', '#trailer'\]\.some/); assert.match(app, /onGrab: stopHero/);
+  assert.match(css, /\.cloth-on \.slide \.bg,\.cloth-on > \.bg\{visibility:hidden\}\n\.cloth-on > \.bg::after\{visibility:visible\}/); assert.match(css, /\.cloth\{[^}]*pointer-events:none/);
   assert.match(src, /matchMedia\('\(prefers-reduced-motion: reduce\), \(hover: none\), \(pointer: coarse\), \(max-width: 820px\)'\)/);   // phones keep the still picture
-  assert.match(src, /e\.pointerType === 'touch'/); assert.match(src, /closest\?\.\('a,button,\.desc'\)/);
+  assert.match(src, /e\.pointerType === 'touch'/); assert.match(src, /closest\?\.\('a:not\(\.hero-link\),button,\.desc'\)/);
+  assert.match(src, /addEventListener\('click', e => \{ if \(performance\.now\(\) - pulledAt < 300/);       // letting go of the cloth is not a click
+  assert.match(css, /\.film-tint \.detail\.cloth-on > \.bg::after\{-webkit-mask-image:linear-gradient/);
+  assert.match(css, /\.film-tint \.detail\.fit > :is\(\.bg,\.cloth-box\)\{height:100%;-webkit-mask-image:none;mask-image:none\}/);
 });
