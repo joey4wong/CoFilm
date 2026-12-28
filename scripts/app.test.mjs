@@ -349,9 +349,10 @@ test('Home and a film page draw the same block; Home shows no saved position; a 
   assert.match(source,/class="dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it, resumeAt\(it\)\)\}/);
   assert.match(source,/<a class="hero-link" href="#\/t\/\$\{enc\(it\.key\)\}" draggable="false" aria-label="View details for /);
   assert.doesNotMatch(source,/data-hero-controls|data-slide|class="dots"/);
-  const {filmBlock}=fnMany(['filmBlock'],{esc:String,I:{},playFile:it=>it.files[0],isSeen:()=>false,trailerOf:()=>({key:'abcdefg'}),titleBlock:()=>'[title]',metaRow:()=>'[facts]',ratingsHtml:()=>'[ratings]',title:()=>'X',fmtTime:t=>'0:'+t});
+  const {filmBlock}=fnMany(['filmBlock'],{esc:String,I:{},playFile:it=>it.files[0],trailerOf:()=>({key:'abcdefg'}),titleBlock:()=>'[title]',metaRow:()=>'[facts]',ratingsHtml:()=>'[ratings]',title:()=>'X',fmtTime:t=>'0:'+t});
   const it={key:'k',meta:{desc:'Story'},files:[{id:'f1'}]},home=filmBlock(it),page=filmBlock(it,{t:42});
-  for(const part of ['[title][facts][ratings]','Story','data-play="f1"','aria-label="Trailer"','data-seen'])assert.ok(home.includes(part)&&page.includes(part),part);
+  for(const part of ['[title][facts][ratings]','Story','data-play="f1"','aria-label="Trailer"'])assert.ok(home.includes(part)&&page.includes(part),part);
+  assert.doesNotMatch(source,/data-seen|I\.check/);   // no watched button: films are marked by playing them
   assert.ok(home.includes('PLAY')); assert.doesNotMatch(home,/RESUME|data-restart/); assert.ok(page.includes('RESUME 0:42')&&page.includes('data-restart'));
 });
 test('Recently added keeps the seven newest films, joined by a light that takes turns',()=>{

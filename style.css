@@ -565,10 +565,7 @@ html.movies-dark #ambient{display:none!important}
   #setup:not(.signed-in):not(.x)::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}
 }
 
-/* Watched toggle, version choice, and removing a film from Continue watching. */
-.glass-action.seen svg{opacity:.75;transition:opacity .2s}
-.glass-action.seen.on.lg{background:rgba(255,255,255,.92)!important;color:#14161b;text-shadow:none}
-.glass-action.seen.on svg{opacity:1;stroke-width:2.6}
+/* Version choice, and removing a film from Continue watching. */
 .versions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .version{padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.22);color:rgba(255,255,255,.82);font:inherit;font-size:13px;cursor:pointer}
 .version.on{background:rgba(255,255,255,.92);border-color:transparent;color:#14161b;font-weight:600}

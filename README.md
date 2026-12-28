@@ -23,7 +23,7 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 ## Using the site
 - **Movies page**: every film on a helix, newest first; filter by genre, decade, country, 4K only or Unwatched to get a grid. The choice lasts for this visit.
 - **Detail page**: on a computer it fits one screen, like Home; a long story scrolls inside its own lines.
-- **Watched**: a film counts as watched after half a minute of its last 8%, or with the check button on its page. The home page and the posters never show what was watched or how far; only a film's own page does.
+- **Watched**: a film counts as watched after half a minute of its last 8%, or when it plays to the end. This feeds the Unwatched filter. The home page and the posters never show what was watched or how far; a film's own page only offers RESUME.
 - **Other devices**: resume points, subtitle offsets and watched marks follow the Microsoft account.
 - **Subtitles**: a subtitle file needs the video's file name, or the same full title and year.
 - **Versions**: several files of one film share a page; choose one there. The best picture is the default.
