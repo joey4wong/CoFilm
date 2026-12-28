@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { letterboxdRecord, createLetterboxd } from '../lib/letterboxd.mjs';
+import { createKeys } from '../lib/keys.mjs';
 const film = (value, extra = {}) => ({ ratings: [{ source: 'imdb', value: 6.5, score: 65 }, { source: 'letterboxd', value, ...extra }] });
 const settle = () => new Promise(r => setTimeout(r, 5));
 function setup({ key = 'k1', status = 200, body = film(3.4, { score: 68, url: '/film/antichrist/' }) } = {}) {
   const s = { calls: [], cache: new Map(), files: key === null ? {} : { 'keys.json': { data: { v: 1, mdblist: key, other: 'x' }, etag: 'e1' } }, time: 1e12, status, body, done: 0 };
   s.lb = createLetterboxd({
-    store: { readApp: async n => s.files[n] || null, writeApp: async (n, data) => (s.files[n] = { data, etag: 'e2' }) },
+    keys: createKeys({ readApp: async n => s.files[n] || null, writeApp: async (n, data) => (s.files[n] = { data, etag: 'e2' }) }),
     cache: { get: k => s.cache.get(k) || null, set: (k, v) => s.cache.set(k, v) }, now: () => s.time,
     request: async url => { s.calls.push(url); return { ok: s.status === 200, status: s.status, json: async () => s.body }; },
   });
