@@ -358,6 +358,7 @@ test('Recently added keeps the seven newest films, joined by a light that takes 
   assert.match(source,/--turn:\$\{i % 4\}/);
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   assert.match(css,/@media \(min-width:821px\)\{\.row\.latest \.browse-shell\{--rail-card-width:clamp\(250px,22\.5vw,350px\)\}\}/);
+  assert.match(css,/\.row\.latest :is\(\.browse-next,\.browse-prev\)\{top:calc\(36px \+ /);
   assert.match(css,/@keyframes day-charge/); assert.match(css,/prefers-reduced-motion:reduce\)\{\.row\.latest/);
 });
 test('home fits one screen on a computer: the row keeps its height, the big picture takes the rest',()=>{

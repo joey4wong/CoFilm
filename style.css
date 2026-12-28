@@ -570,7 +570,8 @@ html.movies-dark #ambient{display:none!important}
 /* Recently added: the day each film arrived on a line, above a wide still with the poster in its corner. */
 .row.latest .browse-shell{--rail-card-width:300px;--rail-center:.28125}
 @media (min-width:821px){.row.latest .browse-shell{--rail-card-width:clamp(250px,22.5vw,350px)}}
-.row.latest :is(.browse-next,.browse-prev){top:calc(48px + var(--rail-card-width) * var(--rail-center))}
+/* 36px: the date line (24px) and the space under it (12px), so the arrows sit on the middle of the still. */
+.row.latest :is(.browse-next,.browse-prev){top:calc(36px + var(--rail-card-width) * var(--rail-center))}
 .row.latest .scroller{padding-top:0}
 .row.latest .when{display:flex;align-items:center;height:24px;margin:0 -20px 12px 0;color:var(--muted);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .row.latest .when i{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.72) 0 5.5px,rgba(255,255,255,.16) 6.2px)}
