@@ -34,6 +34,9 @@ A release changes the `?v=` number everywhere at once (`index.html`, `app.js` an
 
 Use Node.js 22+ and run `npm run check`. There are no npm dependencies to install. This checks syntax, local HTML assets and the automated tests. The same checks run on pushes and pull requests.
 
+## Letterboxd ratings
+Letterboxd gives no API access to personal projects, so its average comes from [MDBList](https://mdblist.com), which is free for personal use. Open `#settings`, expand Metadata settings and paste an MDBList API key. The key is kept only in `keys.json` in CoFilm's OneDrive app folder. A film is looked up when its page opens and the answer stays on the device for a week. Without a key the rating is simply not shown.
+
 ## Ratings job
 `.github/workflows/ratings.yml` asks GitHub Actions to run `scripts/ratings.mjs` every 20 minutes (GitHub delays or skips many scheduled runs). It lists the OneDrive Films folder itself, identifies new uploads, and writes `ratings.json` to CoFilm's app folder; no computer or open page is involved. New films are looked up at the next run, recent films daily, older films weekly. Force a full refresh with Actions > Update ratings > Run workflow.
 
