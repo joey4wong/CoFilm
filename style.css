@@ -42,7 +42,7 @@ main{min-height:100vh}
 .hero .hcontent{z-index:2;pointer-events:none}
 .hero .slide.on .hcontent :is(a,button,.rate,.desc){pointer-events:auto}
 .cloth-on{cursor:grab}
-.cloth-on .desc{cursor:auto}
+.cloth-on :is(.desc,.fileinfo span,div.person){cursor:auto}
 .cloth-drag,.cloth-drag *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 .slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.75) 0%,rgba(10,10,10,.35) 45%,transparent 70%),linear-gradient(180deg,transparent 55%,rgba(10,10,10,.6) 85%,var(--bg) 100%)}
 .hcontent{position:absolute;left:var(--pad);bottom:16%;z-index:2;width:min(760px,calc(100% - 2 * var(--pad)))}

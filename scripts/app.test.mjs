@@ -377,7 +377,7 @@ test('a film page recommends nothing, and fits one screen on a computer',()=>{
   assert.match(source,/innerWidth > 820 && innerHeight >= 700 \? Math\.min\(base, Math\.max\(88, innerHeight \* \.13\)\)/);
 });
 test('the file name is a faint line at the very end of a film page, and matching by hand is gone',()=>{
-  assert.match(source,/<p class="fileinfo">\$\{\[f\.name, fmtSize\(f\.size\)[^\n]*join\(' · '\)\}<\/p><\/div>`;/);
+  assert.match(source,/<p class="fileinfo"><span>\$\{\[f\.name, fmtSize\(f\.size\)[^\n]*join\(' · '\)\}<\/span><\/p><\/div>`;/);
   const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   for(const s of [source,html,css])assert.doesNotMatch(s,/Fix match|data-fix|fixOf|saveFix|fixlink|id="fix"/);
 });

@@ -37,3 +37,10 @@ test('cloth: wired to the home page and film pages, waits behind search and the 
   assert.match(css, /\.film-tint \.detail\.cloth-on > \.bg::after\{-webkit-mask-image:linear-gradient/);
   assert.match(css, /\.film-tint \.detail\.fit > :is\(\.bg,\.cloth-box\)\{height:100%;-webkit-mask-image:none;mask-image:none\}/);
 });
+test('cloth: on a film page the empty space of the cast row can be pulled, and a pull is not lost on the way', () => {
+  const src = read('lib/cloth.mjs'), css = read('style.css');
+  assert.match(src, /closest\?\.\('\.person,\.fileinfo span'\)/); assert.doesNotMatch(src, /'\.cast-section/);
+  assert.match(src, /over = hand\?\.id === e\.pointerId \|\| onCloth\(e\);/);
+  assert.match(src, /^ +if \(!w \|\| !h\) return;$/m);                                            // code, not the tail of a comment
+  assert.match(css, /\.cloth-on :is\(\.desc,\.fileinfo span,div\.person\)\{cursor:auto\}/);
+});
