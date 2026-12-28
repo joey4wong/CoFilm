@@ -23,8 +23,8 @@ test('cloth: the printed picture sits exactly where background-size: cover puts 
 test('cloth: the picture fills the window on a computer and fades out, never ends in an edge, where the page scrolls', () => {
   const css = read('style.css');
   assert.match(css, /\.home\.fit :is\(\.slide \.bg,\.cloth-box\),\.home\.fit \.slide::after\{bottom:auto;height:100vh;height:100dvh;-webkit-mask-image:none;mask-image:none\}/);
-  assert.match(css, /\.film-tint \.cloth-box\{-webkit-mask-image:linear-gradient\(to bottom,#000 0,#000 44%,rgba\(0,0,0,\.72\) 68%,transparent 94%\)/);
-  assert.match(css, /\.home\.fit \.hero\{overflow:visible\}/);
+  assert.match(css, /\.film-tint \.cloth-box\{-webkit-mask-image:var\(--fade\)/);
+  assert.match(css, /\.home\.fit \.hero\{[^}]*overflow:visible\}/);
 });
 test('cloth: without WebGPU the page keeps its still picture', () => { assert.doesNotThrow(() => { const c = createCloth(); c.attach(null); c.detach(); }); });
 test('cloth: wired to the home page and film pages, waits behind search and the player, and the still picture is the fallback', () => {
@@ -34,7 +34,7 @@ test('cloth: wired to the home page and film pages, waits behind search and the 
   assert.match(src, /matchMedia\('\(prefers-reduced-motion: reduce\), \(hover: none\), \(pointer: coarse\), \(max-width: 820px\)'\)/);   // phones keep the still picture
   assert.match(src, /e\.pointerType === 'touch'/); assert.match(src, /closest\?\.\('a:not\(\.hero-link\),button,\.desc'\)/);
   assert.match(src, /addEventListener\('click', e => \{ if \(performance\.now\(\) - pulledAt < 300/);       // letting go of the cloth is not a click
-  assert.match(css, /\.film-tint \.detail\.cloth-on > \.bg::after\{-webkit-mask-image:linear-gradient/);
+  assert.match(css, /\.film-tint \.detail\.cloth-on > \.bg::after\{-webkit-mask-image:var\(--fade\)/);
   assert.match(css, /\.film-tint \.detail\.fit > :is\(\.bg,\.cloth-box\)\{height:100%;-webkit-mask-image:none;mask-image:none\}/);
 });
 test('cloth: on a film page the empty space of the cast row can be pulled, and a pull is not lost on the way', () => {

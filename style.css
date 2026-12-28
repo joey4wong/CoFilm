@@ -1,4 +1,8 @@
-:root{--bg:#0a0a0a;--text:#f3f3f3;--muted:rgba(255,255,255,.62);--dim:rgba(255,255,255,.4);--glass:rgba(18,20,28,.3);--line:rgba(255,255,255,.12);--pad:max(clamp(16px,4.5vw,64px),calc((100vw - 1480px)/2));color-scheme:dark}
+:root{--bg:#0a0a0a;--text:#f3f3f3;--muted:rgba(255,255,255,.62);--dim:rgba(255,255,255,.4);--line:rgba(255,255,255,.12);--pad:max(clamp(16px,4.5vw,64px),calc((100vw - 1480px)/2));color-scheme:dark;
+  /* The big picture: solid to 44%, gone by 94%. Its shading for the text, on a page that scrolls and on one that fits the screen. */
+  --fade:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);
+  --shade:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06));
+  --shade-fit:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 34%,rgba(5,5,8,.2) 60%,rgba(5,5,8,.56)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "DM Sans",-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -7,12 +11,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 /* Ambient colour layer. Cheap by construction: two layers cross-fade by OPACITY only; each is built at a quarter of the
    screen size (so the blur is computed on 1/16 of the pixels) and scaled back up, which looks identical once blurred. */
 #ambient{position:fixed;inset:0;z-index:-1;overflow:hidden;contain:strict;pointer-events:none}
-#ambient .amb{position:absolute;left:0;top:0;width:25%;height:25%;transform-origin:0 0;transform:translate(-40%,-40%) scale(4.8);background-size:cover;background-position:center;
-  filter:blur(22px) saturate(1.4) brightness(.45);opacity:0;transition:opacity .9s ease;will-change:opacity;backface-visibility:hidden}
-#ambient .amb.on{opacity:.9}
-#ambient::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 0%,rgba(10,10,10,.55) 55%,var(--bg) 100%)}
+#ambient .amb{position:absolute;left:0;top:0;width:25%;height:25%;transform-origin:0 0;transform:translate(-44%,-44%) scale(4.88);background-size:cover;background-position:center;
+  filter:blur(31px) saturate(.96) contrast(1.04) brightness(.7);opacity:0;transition:opacity .9s ease;will-change:opacity;backface-visibility:hidden}
+#ambient .amb.on{opacity:.78}
+#ambient::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,8,.04),rgba(5,5,8,.08) 56%,rgba(5,5,8,.2)),radial-gradient(at 0 34%,rgba(5,5,8,.34),transparent 52%)}
 /* nav */
-#nav{position:fixed;top:26px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--glass);backdrop-filter:blur(28px) saturate(1.5);-webkit-backdrop-filter:blur(28px) saturate(1.5);border:1px solid rgba(255,255,255,.08);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#nav{position:fixed;top:26px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
 #nav a{padding:9px 22px;border-radius:999px;color:rgba(255,255,255,.75);font-size:15px;font-weight:500;transition:color .2s,background-color .2s,box-shadow .2s}
 #nav a:hover{color:#fff}
 
@@ -25,7 +29,7 @@ main{min-height:100vh}
 .pill.small{height:38px;padding:0 18px;font-size:14px}
 
 /* hero */
-.hero{position:relative;min-height:620px;overflow:hidden;height:clamp(560px,88vh,980px);touch-action:pan-y}
+.hero{position:relative;min-height:620px;overflow:hidden;touch-action:pan-y}
 .slide{position:absolute;inset:0;opacity:0;transition:opacity .9s ease;pointer-events:none}
 .slide.on{opacity:1;pointer-events:auto}
 .slide .bg{position:absolute;inset:0;background-size:cover;background-position:center 20%;transform:scale(1.04);transition:transform 13s linear}
@@ -44,8 +48,8 @@ main{min-height:100vh}
 .cloth-on{cursor:grab}
 .cloth-on :is(.desc,.fileinfo span,div.person){cursor:auto}
 .cloth-drag,.cloth-drag *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
-.slide::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.75) 0%,rgba(10,10,10,.35) 45%,transparent 70%),linear-gradient(180deg,transparent 55%,rgba(10,10,10,.6) 85%,var(--bg) 100%)}
-.hcontent{position:absolute;left:var(--pad);bottom:16%;z-index:2;width:min(760px,calc(100% - 2 * var(--pad)))}
+.slide::after{content:"";position:absolute;inset:0}
+.hcontent{position:absolute;left:var(--pad);width:min(760px,calc(100% - 2 * var(--pad)))}
 .logo{display:block;margin-bottom:22px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.4));width:auto;height:auto;max-width:min(520px,100%);max-height:clamp(100px,22vh,210px)}
 .tname{font-weight:700;line-height:1;margin:0 0 22px;letter-spacing:-.02em;font-size:clamp(34px,5vw,80px)}
 .metarow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13.5px;letter-spacing:.12em;color:rgba(255,255,255,.9);margin-bottom:14px}
@@ -53,7 +57,7 @@ main{min-height:100vh}
 .metarow svg{width:15px;height:15px;vertical-align:-2px;margin-right:5px}
 /* 4K badge: quiet champagne on smoked glass instead of a loud red. */
 .tag{background:rgba(70,62,48,.5);color:#f1dfb6;box-shadow:inset 0 0 0 1px rgba(241,223,182,.32);font-weight:600;font-size:12px;letter-spacing:.08em;padding:2px 10px;border-radius:999px}
-.desc{line-height:1.65;color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(0,0,0,.4);margin:0 0 30px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(15px,1.15vw,18px)}
+.desc{line-height:1.65;color:rgba(255,255,255,.92);text-shadow:0 1px 8px rgba(0,0,0,.4);margin:0 0 30px;overflow:hidden;font-size:clamp(15px,1.15vw,18px);font-weight:500}
 .hbtns{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 /* rows */
 .rows{position:relative;z-index:2;margin-top:-120px;padding-bottom:80px}
@@ -61,9 +65,9 @@ main{min-height:100vh}
 .row{margin:0 0 34px}
 .row h2,.page h1{font-size:20px;font-weight:600;margin:0 var(--pad) 18px}
 .page h1{font-size:30px;margin-bottom:26px}
-.scroller{display:flex;gap:20px;overflow-x:auto;padding:12px var(--pad) 16px;scroll-padding-inline:var(--pad);scroll-snap-type:x proximity;scrollbar-width:none}
+.scroller{display:flex;gap:20px;overflow-x:auto;padding:0 0 16px;scroll-snap-type:x mandatory;scrollbar-width:none}
 .scroller::-webkit-scrollbar{display:none}
-.card{flex:0 0 auto;scroll-snap-align:start;position:relative;display:block;width:clamp(128px,11.5vw,200px)}
+.card{flex:0 0 auto;scroll-snap-align:start;position:relative;display:block}
 .card .pos{width:100%;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#262a33,#15171c);position:relative;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .25s ease,box-shadow .25s ease;outline:1px solid rgba(255,255,255,.06)}
 .card:hover .pos{transform:scale(1.06);box-shadow:0 14px 34px rgba(0,0,0,.55)}
 .card img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;display:block}
@@ -74,24 +78,20 @@ main{min-height:100vh}
 .card .sub{font-size:12px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
 
 .grid{display:grid;gap:34px 20px;padding:0 var(--pad);grid-template-columns:repeat(auto-fill,minmax(clamp(128px,12vw,190px),1fr))}
-.grid .card{width:auto}
 /* detail */
 .detail{position:relative;min-height:100vh}
 .detail .bg{position:absolute;inset:0;height:100vh;background-size:cover;background-position:center 20%}
-.detail .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,10,.8),rgba(10,10,10,.3) 55%,rgba(10,10,10,.1)),linear-gradient(180deg,transparent 45%,var(--bg) 100%)}
-.dtop{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;padding:190px var(--pad) 40px;min-height:100vh;gap:clamp(24px,4vw,56px);padding-inline:var(--pad)}
-
-.dleft .desc{-webkit-line-clamp:unset;display:block;font-weight:500}
+.detail .bg::after{content:"";position:absolute;inset:0}
+.dtop{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;padding:190px var(--pad) 40px;min-height:100vh;gap:clamp(24px,4vw,56px)}
 /* The file on OneDrive: a faint line in the bottom left corner of the page. */
 .fileinfo{position:relative;z-index:2;margin:0;padding:18px var(--pad) 20px;font-size:12px;line-height:1.5;color:rgba(255,255,255,.4);overflow-wrap:anywhere}
 .cast-section + .fileinfo{padding-top:0}
-.cast{display:flex;gap:18px;overflow-x:auto;padding:12px var(--pad) 16px;scrollbar-width:none}
-.person{flex:0 0 180px;flex-basis:clamp(120px,10vw,170px)}
+.cast{display:flex;gap:18px;overflow-x:auto;padding:12px 0 16px;scrollbar-width:none}
 .person .face{border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;color:rgba(255,255,255,.85);border:0;width:100%;height:auto;aspect-ratio:4/5;font-size:clamp(34px,4vw,56px);object-fit:cover;background-color:#222}
 .person .n{margin-top:10px;font-weight:500;font-size:15px}
 .person .r{font-size:12px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
 /* overlays */
-.overlay{position:fixed;inset:0;z-index:60;overflow:auto;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.overlay{position:fixed;inset:0;z-index:60;overflow:auto}
 .overlay[hidden],#toast[hidden]{display:none!important}
 .searchbox{display:flex;gap:10px;align-items:center;max-width:760px;margin:110px auto 40px;padding:0 20px}
 #player{background:#000;display:flex;flex-direction:column;color:#f3f3f3;color-scheme:dark}
@@ -121,13 +121,11 @@ main{min-height:100vh}
 @media (max-width:820px){
   #nav{top:12px;max-width:calc(100vw - 16px);gap:0;padding:5px}
   #nav a{padding:8px 11px;font-size:14px;white-space:nowrap}
-        .hero{min-height:600px}
-  .hcontent{bottom:72px;right:var(--pad)}
+  .hero{min-height:600px}
   .logo{margin-bottom:14px;max-height:140px}
-  .desc{-webkit-line-clamp:3;margin-bottom:20px}
+  .desc{margin-bottom:20px}
   .rows{margin-top:0}
   .grid{gap:24px 14px}
-  .dtop{flex-direction:column;align-items:stretch;padding-top:130px}
   .pill{height:46px;padding:0 24px}
 }
 
@@ -136,16 +134,14 @@ main{min-height:100vh}
   -webkit-backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04);backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04);
   box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10),inset 0 -12px 24px -14px rgba(0,0,0,.35),0 10px 34px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.2);
   transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
-#nav.lg{-webkit-backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04);backdrop-filter:blur(1.5px) saturate(1.7) brightness(1.04)}
 .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
   background:linear-gradient(140deg,rgba(255,255,255,.7) 0%,rgba(255,255,255,.18) 10%,rgba(255,255,255,0) 24%,rgba(255,255,255,0) 76%,rgba(255,255,255,.14) 90%,rgba(255,255,255,.45) 100%);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 #nav a.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 .5px rgba(255,255,255,.12)}
 
-
 .pill:hover{transform:scale(1.05)}
 /* ratings */
-.rates{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(8px,1.1vw,16px);white-space:nowrap}
+.rates{display:flex;flex-wrap:wrap;align-items:center;gap:10px clamp(14px,1.4vw,22px);margin:2px 0 18px;white-space:nowrap}
 .rate{display:inline-flex;align-items:center;gap:5px;flex:none;color:#fff;text-decoration:none;transition:opacity .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
 .rate:hover{transform:scale(1.06)}
 .rate:hover span{text-decoration:underline}
@@ -159,37 +155,22 @@ main{min-height:100vh}
 .rate .imdbmark{display:inline-flex;align-items:center;height:21px;padding:0 6px;border-radius:4px;background:#f5c518;color:#000;font:800 12.5px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.2px;width:auto;flex:none;white-space:nowrap;overflow:visible}
 
 @media (max-width:820px){
-  .rates{gap:10px}
   .rate .ic{width:19px;height:19px}
   .rate .imdbmark{height:19px;font-size:11.5px;padding:0 5px}
   .rate span{font-size:14px}
 }
 
-#nav .searchlink{display:inline-flex;align-items:center;gap:7px}
-#nav .searchlink svg{width:17px;height:17px}
-@media (max-width:820px){ #nav .searchlink svg{display:none} }
-.pill.trailer{text-decoration:none;gap:8px}.pill.trailer svg{width:22px;height:22px;fill:none}
-
-/* ---------- Responsive layout: centered max-width container + fluid sizes ---------- */
+#nav .searchlink{display:inline-flex;align-items:center}
 
 body{overflow-x:clip}
-
-
 .dleft{flex:1 1 0;min-width:0;max-width:760px}
 
 @media (max-width:1100px){
   .dtop{flex-direction:column;align-items:stretch;justify-content:flex-end;padding-top:150px;gap:26px}
   .dleft{max-width:none}
 }
-@media (max-width:820px){
-  .person{flex-basis:112px}
-}
-@media (min-width:1900px){
-  .hero{height:clamp(640px,80vh,1000px)}
-}
 
 @media (max-width:480px){
-  .rates{gap:8px}
   .rate{gap:4px}
   .rate .ic{width:17px;height:17px}
   .rate .imdbmark{height:17px;font-size:10.5px;padding:0 4px}
@@ -209,7 +190,6 @@ body{overflow-x:clip}
   .searchbox{padding-inline:16px}
 }
 @media (max-height:650px) and (min-width:821px){
-  .hcontent{bottom:130px}
   .hero{min-height:640px}
 }
 @media (max-width:820px){
@@ -229,32 +209,32 @@ body{overflow-x:clip}
 /* Cast: a compact rail of whole portraits; arrows overlay the first and last visible portrait. */
 .cast-section > h2{margin-bottom:4px}
 .cast-shell{--cast-card-width:clamp(120px,10vw,170px);display:flex;align-items:flex-start;gap:16px;padding-inline:var(--pad);position:relative}
-.cast-shell .cast{flex:1;min-width:0;padding-inline:0;scroll-padding-inline:0;scroll-snap-type:x mandatory}
-.cast .person{flex-basis:var(--cast-card-width);scroll-snap-align:start;scroll-snap-stop:always;min-width:0}
+.cast-shell .cast{flex:1;min-width:0;scroll-snap-type:x mandatory}
+.cast .person{flex:0 0 var(--cast-card-width);scroll-snap-align:start;scroll-snap-stop:always;min-width:0}
 
 .person .n,.person .r{overflow-wrap:anywhere}
-.cast-next{display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:4;right:calc(var(--pad) + 10px);top:calc(12px + var(--cast-card-width) * .625);transform:translateY(-50%);width:38px;height:38px;border-radius:999px;margin:0;color:#fff;touch-action:manipulation}
-.cast-next svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-.cast-next[hidden]{display:none}
-.cast-next:disabled{opacity:.3;cursor:default}
-.cast-next:focus-visible,.cast:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
+/* The arrows of both rails. The previous ones fade out at the start of a rail. */
+:is(.browse-next,.browse-prev,.cast-next,.cast-prev){display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:4;transform:translateY(-50%);border-radius:999px;margin:0;color:#fff;touch-action:manipulation}
+:is(.browse-next,.browse-prev,.cast-next,.cast-prev)[hidden]{display:none}
+:is(.browse-next,.browse-prev,.cast-next,.cast-prev) svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+:is(.browse-next,.browse-prev,.cast-next,.cast-prev,.cast,.scroller):focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
+:is(.browse-next,.cast-next){right:calc(var(--pad) + 10px)}
+:is(.browse-prev,.cast-prev){left:calc(var(--pad) + 10px)}
+:is(.browse-next,.cast-next):disabled{opacity:.3;cursor:default}
+:is(.browse-prev,.cast-prev):disabled{opacity:0;pointer-events:none}
+:is(.cast-next,.cast-prev){top:calc(12px + var(--cast-card-width) * .625);width:38px;height:38px}
+/* 36px: the date line (24px) and the space under it (12px), so the arrows sit on the middle of the 16:9 still. */
+:is(.browse-next,.browse-prev){top:calc(36px + var(--rail-card-width) * .28125);width:44px;height:44px}
 @media (max-width:820px){.cast-shell{--cast-card-width:112px}}
 @media (max-width:600px){
   .cast-shell{gap:10px}
-  .cast-next{width:34px;height:34px}
+  :is(.cast-next,.cast-prev){width:34px;height:34px}
 }
 
-/* Poster rows: a finite rail with the arrow on its right. */
-.browse-shell{--rail-card-width:clamp(128px,11.5vw,200px);--rail-center:.75;position:relative;padding-inline:var(--pad)}
-.browse-shell .scroller{width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-inline:0;scroll-padding-inline:0;scroll-snap-type:x mandatory}
-.browse-next{display:inline-flex;align-items:center;justify-content:center;position:absolute;right:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px;border-radius:999px;margin:0;z-index:4;color:#fff;touch-action:manipulation}
-.browse-next[hidden]{display:none}
-.browse-next:disabled{opacity:.3;cursor:default}
-.browse-next:focus-visible,.browse-shell .scroller:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
-
-/* Homepage rails share the same forward control and lens. */
-
-
+/* Recently added: a finite rail with arrows over its first and last still. */
+.browse-shell{--rail-card-width:300px;position:relative;padding-inline:var(--pad)}
+@media (min-width:821px){.browse-shell{--rail-card-width:clamp(250px,22.5vw,350px)}}
+.browse-shell .scroller{width:100%;min-width:0;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .person img.face{background:transparent;box-shadow:none;outline:0}
 
 /* Missing portraits: a neutral silhouette, never initials. */
@@ -264,9 +244,8 @@ body{overflow-x:clip}
 /* Buttons overlay real artwork, not a reserved gutter. Poster links stay separate. */
 .browse-shell .scroller > .card{width:var(--rail-card-width)}
 .browse-shell .card:hover .pos{transform:none}
-.browse-next svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
 
-/* Detail secondary actions share the clear lens, not the legacy frosted ghost pill. */
+/* Round buttons beside PLAY, with the same clear lens. */
 .glass-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 34px;border-radius:999px;color:#fff;font-size:15px;font-weight:500;letter-spacing:0;white-space:nowrap;text-decoration:none;flex-shrink:0;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 .glass-action svg{width:22px;height:22px;flex:none;fill:none}
 .glass-action.restart{width:52px;padding:0}
@@ -274,17 +253,6 @@ body{overflow-x:clip}
 .glass-action:hover{transform:scale(1.05)}
 .glass-action:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4px}
 @media(max-width:820px){.glass-action{height:46px;padding:0 24px}.glass-action.restart{width:46px;padding:0}}
-
-/* Previous buttons mirror the forward ones and fade out at the start of a rail. */
-.browse-prev,.cast-prev{display:inline-flex;align-items:center;justify-content:center;position:absolute;z-index:4;border-radius:999px;margin:0;color:#fff;touch-action:manipulation}
-.browse-prev{left:calc(var(--pad) + 10px);top:calc(12px + var(--rail-card-width) * var(--rail-center));transform:translateY(-50%);width:44px;height:44px}
-
-.cast-prev{left:calc(var(--pad) + 10px);top:calc(12px + var(--cast-card-width) * .625);transform:translateY(-50%);width:38px;height:38px}
-@media (max-width:600px){.cast-prev{width:34px;height:34px}}
-.browse-prev[hidden],.cast-prev[hidden]{display:none}
-.browse-prev:disabled,.cast-prev:disabled{opacity:0;pointer-events:none}
-.browse-prev svg,.cast-prev svg{pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
-.browse-prev:focus-visible,.cast-prev:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:4px}
 
 /* Touch: native swipe with whole-card snapping, no arrow buttons anywhere. */
 .touch-rails :is(.browse-next,.browse-prev,.cast-next,.cast-prev){display:none!important}
@@ -315,8 +283,6 @@ body{overflow-x:clip}
 @media (min-width:601px){
   #search #results{grid-template-columns:repeat(auto-fill,clamp(128px,11.5vw,200px));justify-content:start;gap:34px 20px}
 }
-
-/* Let the browser keep vertical scrolling while we handle horizontal swipes on the hero. */
 
 /* Player: immediate feedback while links and the engine load; glass Close button. */
 #pwrap{position:relative}
@@ -404,23 +370,17 @@ html:has(.movies-page--helix){overflow:hidden}
 .movies-stage{transition:opacity .3s ease}
 .movies-page.menu-open .movies-stage{opacity:.2}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-/* Search page (touch screens): a plain field, no glass, no overlay. 16px+ text so iPhone does not zoom in. */
 
 /* Film colours (Home and film pages), modelled on watched.cx: the page colour IS the backdrop image, blurred
-   124px with natural saturation and a 30% darkening, so the sharp image above fades into the same colours with no line.
+   124px (31px on the quarter-size layer) with natural saturation and a 30% darkening, so the sharp image above fades into the same colours with no line.
    The body's own solid colour would paint over this layer, so it is transparent on these pages. */
 .film-tint body{background:transparent}
-.film-tint #ambient{visibility:visible}
-.film-tint #ambient .amb{transform:translate(-44%,-44%) scale(4.88);filter:blur(31px) saturate(.96) contrast(1.04) brightness(.7)}   /* = 124px blur at full size */
-.film-tint #ambient .amb.on{opacity:.78}
-.film-tint #ambient::after{background:linear-gradient(180deg,rgba(5,5,8,.04),rgba(5,5,8,.08) 56%,rgba(5,5,8,.2)),radial-gradient(at 0 34%,rgba(5,5,8,.34),transparent 52%)}
-/* Long, soft fade of the sharp image (solid to 44%, gone by 94%), and text shading without a solid bottom. */
-.film-tint :is(.detail .bg,.hero .slide .bg){-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}
-.film-tint .cloth-box{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}   /* the fade stays still while the cloth moves */
-.film-tint .detail .bg::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
-.film-tint .slide::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 38%,rgba(5,5,8,.2) 72%,rgba(5,5,8,.44)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06));-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}
+.film-tint :is(.detail .bg,.hero .slide .bg){-webkit-mask-image:var(--fade);mask-image:var(--fade)}
+.film-tint .cloth-box{-webkit-mask-image:var(--fade);mask-image:var(--fade)}   /* the fade stays still while the cloth moves */
+.film-tint .detail .bg::after{background:var(--shade)}
+.film-tint .slide::after{background:var(--shade);-webkit-mask-image:var(--fade);mask-image:var(--fade)}
 .film-tint .detail > :is(.bg,.cloth-box){bottom:auto;height:max(100vh,760px)}
-.film-tint .detail.cloth-on > .bg::after{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%);mask-image:linear-gradient(to bottom,#000 0,#000 44%,rgba(0,0,0,.72) 68%,transparent 94%)}   /* a hidden picture's own fade no longer reaches its shading */
+.film-tint .detail.cloth-on > .bg::after{-webkit-mask-image:var(--fade);mask-image:var(--fade)}   /* a hidden picture's own fade no longer reaches its shading */
 .detail > .cast-section{position:relative;z-index:2}
 
 /* Trailer: a YouTube window over the page, closed with the same glass button as the player. */
@@ -500,7 +460,6 @@ html.movies-dark .movie-ind.lg{background:rgba(255,255,255,.14)!important}
   .movie-bar{flex-wrap:nowrap;gap:0;padding:6px;border-radius:26px;justify-content:space-between;width:100%}
   .movie-chip{padding:8px 6px;font-size:11.5px;flex:1 1 auto;min-width:0;text-align:center}
 }
-.search-typing #nav{opacity:0;pointer-events:none;transition:opacity .2s}
 /* Phone: the sliding drop is a plain glass tint (no lens blur), so the label under it stays sharp. */
 @media (max-width:820px){.movie-ind.lg{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 /* Phone search page = the desktop search overlay: glass field + X pinned at the top, results scroll beneath. */
@@ -551,12 +510,11 @@ html.movies-dark #ambient{display:none!important}
 /* ---------- Signed-out sign-in screen: artwork; the card covers the small figure on the bridge ---------- */
 #setup:not(.signed-in){--muted:rgba(255,255,255,.78);--dim:rgba(255,255,255,.62);color:#fff;
   --iw:max(100vw,177.78vh);--ih:max(100vh,56.25vw)}
-#setup:not(.signed-in):not(.x)::before{background:url(login-bg-4k.webp) 100% 50%/cover no-repeat,#1a0b2a url(login-bg.webp) 100% 50%/cover no-repeat;-webkit-backdrop-filter:none;backdrop-filter:none}
-#setup:not(.signed-in):not(.x)::after{background:linear-gradient(90deg,transparent 55%,rgba(12,4,24,.45))}
+#setup:not(.signed-in)::before{background:url(login-bg-4k.webp) 100% 50%/cover no-repeat,#1a0b2a url(login-bg.webp) 100% 50%/cover no-repeat;-webkit-backdrop-filter:none;backdrop-filter:none}
+#setup:not(.signed-in)::after{background:linear-gradient(90deg,transparent 55%,rgba(12,4,24,.45))}
 #setup:not(.signed-in) .box.auth.auth{background:rgba(24,10,38,.5);border-color:rgba(255,255,255,.16);
   -webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 80px rgba(8,2,20,.5)}
-#setup:not(.signed-in) .ms-btn.ms-btn{background:#fff;color:#1b1b1b}
 @media (min-width:1000px) and (min-aspect-ratio:5/4){
   #setup:not(.signed-in) .box.auth.auth{--cw:min(400px,calc(var(--iw)*.285 - 40px));position:absolute;width:var(--cw);padding-inline:28px;
     right:calc((var(--iw)*.285 - var(--cw))/2);
@@ -566,11 +524,11 @@ html.movies-dark #ambient{display:none!important}
 }
 @media (max-width:999px),(max-aspect-ratio:5/4){
   #setup:not([hidden]):not(.signed-in){place-items:end center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}
-  #setup:not(.signed-in):not(.x)::before{background-position:40% 50%}
-  #setup:not(.signed-in):not(.x)::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}
+  #setup:not(.signed-in)::before{background-position:40% 50%}
+  #setup:not(.signed-in)::after{background:linear-gradient(180deg,transparent 45%,rgba(12,4,24,.6))}
 }
 
-/* Version choice, and removing a film from Continue watching. */
+/* Version choice */
 .versions{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .version{padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.22);color:rgba(255,255,255,.82);font:inherit;font-size:13px;cursor:pointer}
 .version.on{background:rgba(255,255,255,.92);border-color:transparent;color:#14161b;font-weight:600}
@@ -580,11 +538,6 @@ html.movies-dark #ambient{display:none!important}
 @media (max-width:360px){.movie-chip{padding:8px 2px;font-size:10.5px}}
 
 /* Recently added: the day each film arrived on a line, above a wide still with the poster in its corner. */
-.row.latest .browse-shell{--rail-card-width:300px;--rail-center:.28125}
-@media (min-width:821px){.row.latest .browse-shell{--rail-card-width:clamp(250px,22.5vw,350px)}}
-/* 36px: the date line (24px) and the space under it (12px), so the arrows sit on the middle of the still. */
-.row.latest :is(.browse-next,.browse-prev){top:calc(36px + var(--rail-card-width) * var(--rail-center))}
-.row.latest .scroller{padding-top:0}
 .row.latest .when{display:flex;align-items:center;height:24px;margin:0 -20px 12px 0;color:var(--muted);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .row.latest .when i{flex:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.72) 0 5.5px,rgba(255,255,255,.16) 6.2px)}
 .row.latest .when span{margin:0 12px 0 7px}
@@ -618,11 +571,10 @@ html.movies-dark #ambient{display:none!important}
    left, under the text. Phones and very low windows keep the scrolling page. */
 @media (min-width:821px) and (min-height:700px){
   .home.fit{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
-  .home.fit .hero{flex:1 1 0;height:auto;min-height:0}
-  .home.fit .hero{overflow:visible}
+  .home.fit .hero{flex:1 1 0;min-height:0;overflow:visible}
   .home.fit :is(.slide .bg,.cloth-box),.home.fit .slide::after{bottom:auto;height:100vh;height:100dvh;-webkit-mask-image:none;mask-image:none}
   .home.fit .slide .bg{background-position:90% 20%}
-  .home.fit .slide::after{background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 34%,rgba(5,5,8,.2) 60%,rgba(5,5,8,.56)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
+  .home.fit .slide::after{background:var(--shade-fit)}
   .home.fit .rows{flex:none;padding-bottom:12px}
   .home.fit .row{margin-bottom:0}
   .home.fit .row h2{margin-bottom:14px}
@@ -632,7 +584,7 @@ html.movies-dark #ambient{display:none!important}
 /* Phones and low windows scroll: the big picture grows with the film's text (all slides share the tallest one's height). As on
    a computer, a long story scrolls inside its own lines (six), names in Cast take one line, and the page ends just below its last row. */
 @media (max-width:820px),(max-height:699.98px){
-  .hero{display:grid;height:auto}
+  .hero{display:grid}
   .slide{position:relative;inset:auto;grid-area:1/1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
   .slide .hcontent{position:relative;left:auto;right:auto;bottom:auto;width:auto;max-width:none;padding:110px var(--pad) 32px}
   .dleft .desc{max-height:9.9em;overflow-y:auto;scrollbar-width:none}
@@ -643,10 +595,8 @@ html.movies-dark #ambient{display:none!important}
 }
 @media (min-width:821px) and (max-height:699.98px){.slide .hcontent{max-width:calc(760px + 2 * var(--pad));padding-bottom:140px}}
 #lgdefs{top:0;left:0}   /* the hidden glass filters sat below the page and made it 22px taller than the screen */
-.dleft .rates{margin:2px 0 18px;gap:clamp(14px,1.4vw,22px)}
 
 /* ---------- Review (RogerEbert.com) ---------- */
-.dleft .rates{flex-wrap:wrap;row-gap:10px}
 /* On a computer the ratings and the review always share one line: it may run wider than the text column, up to the page margin. */
 @media (min-width:821px){:is(.detail .dtop,.home .slide) .dleft > .rates{flex-wrap:nowrap;width:max-content;max-width:calc(100vw - 2*var(--pad))}}
 .rate.review{flex:0 1 auto;min-width:0;gap:7px}
@@ -668,7 +618,7 @@ html.movies-dark #ambient{display:none!important}
   /* The picture fills the window exactly as on Home, so opening a film does not move it. */
   .film-tint .detail.fit > :is(.bg,.cloth-box){height:100%;-webkit-mask-image:none;mask-image:none}
   .film-tint .detail.fit > .bg{background-position:90% 20%}
-  .film-tint .detail.fit > .bg::after{-webkit-mask-image:none;mask-image:none;background:linear-gradient(180deg,rgba(5,5,8,.48),rgba(5,5,8,.16) 34%,rgba(5,5,8,.2) 60%,rgba(5,5,8,.56)),linear-gradient(90deg,rgba(5,5,8,.78),rgba(5,5,8,.3) 55%,rgba(5,5,8,.06))}
+  .film-tint .detail.fit > .bg::after{-webkit-mask-image:none;mask-image:none;background:var(--shade-fit)}
   .detail.fit .dtop{flex:1 1 0;min-height:0;flex-direction:row;align-items:flex-end;justify-content:flex-start;padding:92px var(--pad) 22px}
   .detail.fit .dleft{max-width:760px;max-height:100%}
   .fit .dleft{display:flex;flex-direction:column;align-items:flex-start}

@@ -16,4 +16,4 @@ fs.writeFileSync(new URL('SOURCE.json', dir), JSON.stringify(info, null, 2) + '\
 console.log(info);
 const swap = (file, from, to) => { const url = new URL('../' + file, import.meta.url), old = fs.readFileSync(url, 'utf8'); if (!from.test(old)) throw Error(file + ': nothing to update'); fs.writeFileSync(url, old.replace(from, to)); };
 swap('lib/player.mjs', /const MOVI_VERSION = '[^']+'/, `const MOVI_VERSION = '${version}'`);
-swap('index.html', /\{"integrity":\{[^}]*\}\}/, JSON.stringify({ integrity: { [`${base}/dist/element.js`]: 'sha384-' + crypto.createHash('sha384').update(js).digest('base64') } }));
+swap('index.html', /"integrity":\{[^}]*\}/, '"integrity":' + JSON.stringify({ [`${base}/dist/element.js`]: 'sha384-' + crypto.createHash('sha384').update(js).digest('base64') }));

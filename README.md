@@ -31,7 +31,7 @@ The multi-megabyte Movi player is downloaded only after PLAY/RESUME, not during 
 - **Player keys**: Space pause/play, F fullscreen, M mute, Up/Down volume, Left/Right skip 10 seconds, Z/X subtitles 0.5 s earlier/later (with Shift 0.1 s; also the −/+ buttons at the top, remembered per file). Cmd/Ctrl/Alt combinations are left to the browser.
 
 ## Check changes
-A release changes the `?v=` number everywhere at once (`index.html`, `app.js` and the imports in `lib/`): two numbers for one file would load it twice. The tests check this.
+A release needs a new `?v=` number, so browsers fetch the changed files: run `npm run release`. The number is written in `index.html` only; its import map passes it on to every module in `lib/`. A new module must be added to the import map and the preloads there; the tests check this.
 
 Use Node.js 22+ and run `npm run check`. There are no npm dependencies to install. This checks syntax, local HTML assets and the automated tests. The same checks run on pushes and pull requests.
 

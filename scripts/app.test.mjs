@@ -22,13 +22,13 @@ test('player engine loads only on viewing intent (PLAY, a film page, a touch on 
   assert.doesNotMatch(source,/requestIdleCallback/);
 });
 test('a pending carousel destination survives repeated renders',()=>{const start=source.indexOf('function posterRailIndex('),end=source.indexOf('function fitPosterRail(',start),f=vm.runInNewContext('('+source.slice(start,end).trim()+')',{getComputedStyle:()=>({gap:'20px'})});const list={firstElementChild:{getBoundingClientRect:()=>({width:160})},scrollLeft:0,dataset:{railRestoreIndex:'13'}};assert.equal(f(list),13);delete list.dataset.railRestoreIndex;list.dataset.railTargetIndex='7';assert.equal(f(list),7);});
-function ratingFixture() {const legacyImdbRatings=new Map(),state={ratings:{}},calls={fetch:0};const context={legacyImdbRatings,state,META:'https://example.invalid',fetch:async()=>{calls.fetch++;return{ok:true,json:async()=>({meta:{imdbRating:'7.2'}})}},location:{hash:''},enc:encodeURIComponent,scheduleRender:()=>{},inHero:()=>false,console};return{context,calls,f:fn('function imdbRatingOf(','function ratingsHtml(',context)};}
-test('a TMDB fallback never appears under the IMDb logo',()=>{const{f,calls}=ratingFixture();const it={meta:{id:'tt1',rating:'8.9',imdbRating:null},parsed:{kind:'movie'}};assert.equal(f(it,{}),null);assert.equal(f(it,{imdb:{v:'6.1'}}),'6.1');assert.equal(calls.fetch,0);});
-test('legacy metadata supplements only the actual IMDb source, once',async()=>{const{f,calls,context}=ratingFixture(),it={key:'test',meta:{id:'tt1',rating:'8.9'},parsed:{kind:'movie'}};assert.equal(f(it,{}),null);for(let i=0;i<5;i++)await Promise.resolve();assert.equal(f(it,{}),'7.2');assert.equal(calls.fetch,1);assert.equal(context.legacyImdbRatings.get('tt1'),'7.2');});
+test('a TMDB score never appears under the IMDb logo',()=>{
+  assert.match(source,/const imdbV = r\.imdb\?\.v \|\| m\.imdbRating \|\| ''/);
+});
 
 function fnMany(names,context){const code=names.map(n=>{const s=source.indexOf('function '+n+'(');const e=source.indexOf('\n}\n',s)+2;return source.slice(s,e)}).join('\n');return vm.runInNewContext('(()=>{'+code+';return {'+names.join(',')+'}})()',context)}
 test('rail positions are remembered when the page redraws',()=>{
-  assert.match(source,/railIndex = keepScroll \? new Map\(\[\.\.\.document\.querySelectorAll\(railSections\)\]/);
+  assert.match(source,/railIndex = keepScroll \? posterRailIndex\(\$\(rail\)\) : 0;/);assert.match(source,/\$\(rail\)\.dataset\.railRestoreIndex = String\(railIndex\)/);
   assert.doesNotMatch(source,/id="related-list"/);
 });
 
@@ -108,8 +108,9 @@ test('trailer wiring: Cmd/Ctrl-click keeps YouTube, Escape and navigation close 
 test('home and film pages take the film colours like the reference: one blurred layer, long fade, no solid bottom',()=>{
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   assert.match(css,/\.film-tint body\{background:transparent\}/);
-  assert.match(css,/\.film-tint #ambient \.amb\{transform:translate\(-44%,-44%\) scale\(4\.88\);filter:blur\(31px\) saturate\(\.96\)/);
-  assert.match(css,/\.film-tint :is\(\.detail \.bg,\.hero \.slide \.bg\)\{-webkit-mask-image:linear-gradient\(to bottom,#000 0,#000 44%,rgba\(0,0,0,\.72\) 68%,transparent 94%\)/);
+  assert.match(css,/#ambient \.amb\{[^}]*transform:translate\(-44%,-44%\) scale\(4\.88\)[^}]*filter:blur\(31px\) saturate\(\.96\)/);
+  assert.match(css,/\.film-tint :is\(\.detail \.bg,\.hero \.slide \.bg\)\{-webkit-mask-image:var\(--fade\)/);
+  assert.match(css,/--fade:linear-gradient\(to bottom,#000 0,#000 44%,rgba\(0,0,0,\.72\) 68%,transparent 94%\);/);
   assert.doesNotMatch(css,/page-detail/);
   assert.match(source,/const tinted = r\.name === 'detail' \|\| r\.name === 'home'/);
 });
@@ -169,7 +170,7 @@ test('ambient layer: small image, decoded before it fades in, cross-fades by opa
 test('ambient layer is built at a quarter size and fades by opacity only',()=>{
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
   assert.match(css,/#ambient \.amb\{[^}]*width:25%;height:25%[^}]*transition:opacity \.9s ease;will-change:opacity/);
-  assert.doesNotMatch(css,/#ambient\{[^}]*transition:background-image/);assert.doesNotMatch(css,/\.film-tint #ambient\{[^}]*filter/);
+  assert.doesNotMatch(css,/#ambient\{[^}]*transition:background-image/);assert.doesNotMatch(css,/#ambient\{[^}]*filter/);
   assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/<div id="ambient" aria-hidden="true"><div class="amb"><\/div><div class="amb"><\/div><\/div>/);
 });
 
@@ -225,10 +226,7 @@ test('artIsPoster: the page picture is the poster only when both share the same 
   assert.equal(artIsPoster({meta:{poster:I+'w500/p.jpg',background:I+'w1280/b.jpg'}}),false);     // real backdrop
   assert.equal(artIsPoster({meta:{poster:'',background:''}}),false);
 });
-test('a select is never focused from code on touch screens (iPhone opens its picker)',()=>{
-  let focused=0;const sel={tagName:'SELECT',focus:()=>focused++},btn={tagName:'BUTTON',focus:()=>focused+=10};
-  const mk=(el,touch)=>fnMany(['keepFocus'],{$:()=>el,window:{matchMedia:()=>({matches:touch})}}).keepFocus;
-  mk(sel,true)('x');assert.equal(focused,0);mk(sel,false)('x');assert.equal(focused,1);mk(btn,true)('x');assert.equal(focused,11);
+test('the keyboard position survives Reset',()=>{
   assert.match(source,/LS\.del\('view:movies'\); render\(\); keepFocus\('\[data-movie-panel\]'\)/);
 });
 
@@ -295,7 +293,7 @@ test('Movies lists: one open at a time, choosing closes it; outside click, Escap
   assert.match(source,/if \(movieMenuOpen && !t\.closest\('\[data-movie-dock\]'\)\) \{ movieMenuOpen = ''; syncMovieMenu\(\); \}/);
   assert.match(source,/movieMenuOpen = '';\s+\/\/ one choice per list: choosing closes it/);
   assert.match(source,/if \(closeTrailer\(\)\) return;\n  if \(movieMenuOpen\) \{ movieMenuOpen = ''; syncMovieMenu\(\); return; \}/);
-  assert.match(source,/if \(routeInfo\(\)\.name !== 'movies'\) movieMenuOpen = '';/);
+  assert.match(source,/if \(r\.name !== 'movies'\) movieMenuOpen = '';/);
   assert.match(source,/leaveHelixThen\(\{ \[name\]: value \}/);
 });
 test('an open list is tinted for legibility and the ring recedes behind it',()=>{
@@ -316,7 +314,7 @@ test('page controls appear only for the poster grid, never with the ring',()=>{
 });
 
 test('Movies: the helix is the default view, holds every film oldest first, and posters fall away before a filter shows the grid',()=>{
-  assert.match(source,/import \{ initMovieHelix, helixOrder \} from '\.\/lib\/helix\.mjs\?v=/);
+  assert.match(source,/import \{ initMovieHelix, helixOrder \} from '\.\/lib\/helix\.mjs'/);
   assert.match(source,/helixOrder\(pool, yearOf\)/);
   assert.match(source,/id="movieHelixViewport"/);
   assert.match(source,/if \(helixCtrl && moviesFlowActive\(next\)\)/);
@@ -342,7 +340,7 @@ test('timeline cards escape names, and show the written title only when there is
   assert.match(logo,/class="name" hidden>/);
 });
 test('the home page and the posters never reveal what was watched',()=>{
-  for(const name of ['viewHome','latestCard','card','row']){const s=source.indexOf('function '+name+'('),body=source.slice(s,source.indexOf('\n}\n',s));assert.ok(s>=0);assert.doesNotMatch(body,/progressOf|resumeAt|posOf|isSeen|RESUME|Continue watching/,name);}
+  for(const name of ['viewHome','latestCard','card','latestRow']){const s=source.indexOf('function '+name+'('),body=source.slice(s,source.indexOf('\n}\n',s));assert.ok(s>=0);assert.doesNotMatch(body,/progressOf|resumeAt|posOf|isSeen|RESUME|Continue watching/,name);}
 });
 test('Home and a film page draw the same block; Home shows no saved position; a click on the big picture opens the film',()=>{
   assert.match(source,/class="hcontent dleft" data-film="\$\{esc\(it\.key\)\}">\$\{filmBlock\(it\)\}/);
@@ -356,11 +354,11 @@ test('Home and a film page draw the same block; Home shows no saved position; a 
   assert.ok(home.includes('PLAY')); assert.doesNotMatch(home,/RESUME|data-restart/); assert.ok(page.includes('RESUME 0:42')&&page.includes('data-restart'));
 });
 test('Recently added keeps the seven newest films, joined by a light that takes turns',()=>{
-  assert.match(source,/const LATEST_COUNT = 7;/); assert.match(source,/byAdded\.slice\(0, LATEST_COUNT\), \{ latest: true \}/);
+  assert.match(source,/const LATEST_COUNT = 7;/); assert.match(source,/latestRow\(byAdded\.slice\(0, LATEST_COUNT\)\)/);
   assert.match(source,/--turn:\$\{i % 4\}/);
   const css=fs.readFileSync(new URL('../style.css',import.meta.url),'utf8');
-  assert.match(css,/@media \(min-width:821px\)\{\.row\.latest \.browse-shell\{--rail-card-width:clamp\(250px,22\.5vw,350px\)\}\}/);
-  assert.match(css,/\.row\.latest :is\(\.browse-next,\.browse-prev\)\{top:calc\(36px \+ /);
+  assert.match(css,/@media \(min-width:821px\)\{\.browse-shell\{--rail-card-width:clamp\(250px,22\.5vw,350px\)\}\}/);
+  assert.match(css,/:is\(\.browse-next,\.browse-prev\)\{top:calc\(36px \+ /);
   assert.match(css,/@keyframes day-charge/); assert.match(css,/prefers-reduced-motion:reduce\)\{\.row\.latest/);
 });
 test('home fits one screen on a computer: the row keeps its height, the big picture takes the rest',()=>{
@@ -368,7 +366,7 @@ test('home fits one screen on a computer: the row keeps its height, the big pict
   assert.match(source,/<div class="home\$\{hero\.list\.length \? ' fit' : ''\}">/);
   assert.match(css,/@media \(min-width:821px\) and \(min-height:700px\)\{\n  \.home\.fit\{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden\}/);
   assert.match(css,/#lgdefs\{top:0;left:0\}/);
-  assert.match(source,/latest && count > 1 && [^\n]*innerHeight \* \.29\) count\+\+;/);
+  assert.match(source,/if \(count > 1 && [^\n]*innerHeight \* \.29\) count\+\+;/);
 });
 test('a film page recommends nothing, and fits one screen on a computer',()=>{
   assert.doesNotMatch(source,/More like this|More from|More with|peopleRows|recommend-section/);

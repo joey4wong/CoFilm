@@ -14,6 +14,7 @@ const TMDB = process.env.TMDB_KEY;
 if (!TMDB || !process.env.COFILM_JOB_KEY) { console.error('Missing TMDB_KEY or COFILM_JOB_KEY'); process.exit(1); }
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const MUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+const HONEST = { 'User-Agent': 'CoFilm-ratings/1.0 (https://github.com/joey4wong/CoFilm)' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const get = async (url, opts = {}) => { const r = await fetch(url, { signal: AbortSignal.timeout(25000), ...opts, headers: { 'User-Agent': UA, ...(opts.headers || {}) } }); if (!r.ok) throw new Error(r.status + ' ' + new URL(url).hostname); return r; };   // no paths or keys in errors
 
@@ -50,11 +51,11 @@ const matched = [...films.values()].filter(f => process.env.RATINGS_ALL === 'tru
 console.log(`${parsed.size} films, ${unmatched} unmatched, ${matched.length} to refresh`);
 
 // ---- rating sources ----
+const wikidataRows = async query => (await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json()).results.bindings;
 async function wikidata(ids) {
   if (!ids.length) return {};
   const q = `SELECT ?imdb ?rt ?db WHERE { VALUES ?imdb { ${ids.map(i => `"${i}"`).join(' ')} } ?f wdt:P345 ?imdb. OPTIONAL{?f wdt:P1258 ?rt} OPTIONAL{?f wdt:P4529 ?db} }`;
-  const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', 'User-Agent': 'CoFilm-ratings/1.0 (https://github.com/joey4wong/CoFilm)' } })).json();
-  const m = {}; for (const b of j.results.bindings) m[b.imdb.value] = { rt: b.rt?.value, db: b.db?.value }; return m;
+  const m = {}; for (const b of await wikidataRows(q)) m[b.imdb.value] = { rt: b.rt?.value, db: b.db?.value }; return m;
 }
 async function imdbRating(id) {
   const j = await (await get(`https://v3-cinemeta.strem.io/meta/movie/${id}.json`)).json();
@@ -101,11 +102,9 @@ async function doubanSearch(t) {
 }
 
 // ---- RogerEbert.com reviews ----
-const HONEST = { 'User-Agent': 'CoFilm-ratings/1.0 (https://github.com/joey4wong/CoFilm)' };
 async function wikidataReviews(ids) {
   const q = `SELECT ?imdb ?eb WHERE { VALUES ?imdb { ${ids.map(i => `"${i}"`).join(' ')} } ?f wdt:P345 ?imdb; wdt:P6932 ?eb }`;
-  const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json();
-  return Object.fromEntries(j.results.bindings.map(b => [b.imdb.value, b.eb.value]));
+  return Object.fromEntries((await wikidataRows(q)).map(b => [b.imdb.value, b.eb.value]));
 }
 async function addReviews() {
   // The feed only lists the newest ten, so what it said is kept in reviews.json for films uploaded later.
@@ -168,9 +167,8 @@ async function addReviewDetails() {
   const recordOf = id => items[id] || prev[id], due = [...films.values()].filter(f => detailsDue(recordOf(f.id)?.eb, f.year));
   if (!due.length) return;
   const q = `SELECT ?imdb ?a ?m WHERE { VALUES ?imdb { ${due.map(f => `"${f.id}"`).join(' ')} } ?f wdt:P345 ?imdb. OPTIONAL{?a schema:about ?f; schema:isPartOf <https://en.wikipedia.org/>} OPTIONAL{?f wdt:P1712 ?m} }`;
-  const j = await (await get('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json', ...HONEST } })).json();
   const article = {}, scores = {};
-  for (const { imdb, a, m } of j.results.bindings) {
+  for (const { imdb, a, m } of await wikidataRows(q)) {
     if (a) article[imdb.value] = decodeURIComponent(a.value.split('/wiki/')[1]);
     const slug = /^movie\/([a-z0-9-]+)$/.exec(m?.value || '')?.[1]; if (slug) (scores[imdb.value] ||= new Set()).add(slug);
   }
