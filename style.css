@@ -423,6 +423,9 @@ a.person:focus-visible{outline:2px solid rgba(255,255,255,.85);outline-offset:4p
   .film-tint :is(.slide .bg,.detail > .bg).has-wall{background-image:var(--wall)!important;background-size:cover;background-position:center 18%}
   /* As on a computer, the poster fills the whole screen, also behind Recently added and Cast: it stays still while the page scrolls over it. */
   .film-tint :is(.hero .slide .bg,.detail > .bg):is(.art-tall,.has-wall){position:fixed;inset:0 0 auto 0;height:100vh;height:100lvh;-webkit-mask-image:none;mask-image:none}
+  /* The same two places for the cloth (lib/cloth.mjs). */
+  .film-tint :is(.hero,.detail) > .cloth-box.tall{position:fixed;inset:0 0 auto 0;height:100vh;height:100lvh;-webkit-mask-image:none;mask-image:none}
+  .film-tint :is(.hero,.detail) > .cloth-box:not(.tall){inset:0 0 auto 0;height:56.25vw;-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 66%,rgba(0,0,0,.6) 84%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 66%,rgba(0,0,0,.6) 84%,transparent 100%)}
   .film-tint .hero{min-height:max(calc(56.25vw + 366px),78vh)}
   .film-tint .slide{justify-content:flex-start}
   .film-tint .slide .hcontent{padding-top:calc(56.25vw - 28px)}

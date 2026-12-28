@@ -31,7 +31,7 @@ test('cloth: wired to the home page and film pages, waits behind search and the 
   const app = read('app.js'), css = read('style.css'), src = read('lib/cloth.mjs');
   assert.match(app, /cloth\.attach\(r\.name === 'home' \? \$\('\.hero'\) : r\.name === 'detail' \? \$\('\.detail'\) : null\)/); assert.match(app, /paused: \(\) => \['#search', '#player', '#setup', '#trailer'\]\.some/); assert.match(app, /onGrab: stopHero/);
   assert.match(css, /\.cloth-on \.slide \.bg,\.cloth-on > \.bg\{visibility:hidden\}\n\.cloth-on > \.bg::after\{visibility:visible\}/); assert.match(css, /\.cloth\{[^}]*pointer-events:none/);
-  assert.match(src, /matchMedia\('\(prefers-reduced-motion: reduce\), \(hover: none\), \(pointer: coarse\), \(max-width: 820px\)'\)/);   // phones keep the still picture
+  assert.match(src, /const still = \(\) => calm\.matches \|\| \(small\.matches && !phone\.matches\);/);
   assert.match(src, /e\.pointerType === 'touch'/); assert.match(src, /closest\?\.\('a:not\(\.hero-link\),button,\.desc'\)/);
   assert.match(src, /addEventListener\('click', e => \{ if \(performance\.now\(\) - pulledAt < 300/);       // letting go of the cloth is not a click
   assert.match(css, /\.film-tint \.detail\.cloth-on > \.bg::after\{-webkit-mask-image:var\(--fade\)/);
@@ -40,7 +40,7 @@ test('cloth: wired to the home page and film pages, waits behind search and the 
 test('cloth: on a film page the empty space of the cast row can be pulled, and a pull is not lost on the way', () => {
   const src = read('lib/cloth.mjs'), css = read('style.css');
   assert.match(src, /closest\?\.\('\.person,\.fileinfo span'\)/); assert.doesNotMatch(src, /'\.cast-section/);
-  assert.match(src, /over = hand\?\.id === e\.pointerId \|\| onCloth\(e\);/);
+  assert.match(src, /over = e\.pointerType !== 'touch' && \(hand\?\.id === e\.pointerId \|\| onCloth\(e\)\);/);
   assert.match(src, /^ +if \(!w \|\| !h\) return;$/m);                                            // code, not the tail of a comment
   assert.match(css, /\.cloth-on :is\(\.desc,\.fileinfo span,div\.person\)\{cursor:auto\}/);
 });
@@ -50,9 +50,9 @@ test('cloth: a window made narrow and wide again gets its cloth back, on Home an
   const node = () => ({ classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: {}, setAttribute() {}, append() {}, remove() {}, clientWidth: 1000, clientHeight: 800 });
   try {
     for (const page of ['.hero', '.detail']) {
-      const changed = [], narrow = { matches: false, addEventListener: (_, f) => changed.push(f) }; let hung = 0;
+      const changed = [], narrow = { matches: false, addEventListener: (_, f) => changed.push(f) }, no = { matches: false, addEventListener() {} }; let hung = 0;
       const el = { ...node(), querySelector: () => null, prepend() { hung++; } };
-      set('window', globalThis); set('navigator', { gpu: { requestAdapter: () => new Promise(() => {}) } }); set('matchMedia', () => narrow); set('addEventListener', () => {});
+      set('window', globalThis); set('navigator', { gpu: { requestAdapter: () => new Promise(() => {}) } }); set('matchMedia', q => q.startsWith('(hover: none)') ? narrow : no); set('addEventListener', () => {});
       for (const name of ['ResizeObserver', 'MutationObserver', 'IntersectionObserver']) set(name, class { observe() {} disconnect() {} });
       set('requestAnimationFrame', () => 1); set('cancelAnimationFrame', () => {}); set('getComputedStyle', () => ({ backgroundImage: 'none' }));
       set('document', { createElement: node, documentElement: node(), querySelector: s => s.split(',').includes(page) ? el : null });
@@ -101,5 +101,13 @@ test('cloth: a nearly square window made narrower or wider keeps its picture who
     assert.deepEqual(at(1000, true), [36, 35]);
     cloth.destroy();
   } finally { if (had) Object.defineProperty(globalThis, 'GPUBufferUsage', had); else delete globalThis.GPUBufferUsage; }
-  assert.match(read('lib/cloth.mjs'), /if \(gpu\.size !== size\) \{ if \(gpu\.size\) newTable\(gpu\.cloth, now, gpu\.view\); gpu\.size = size; \}/);
+  assert.match(read('lib/cloth.mjs'), /if \(gpu\.size !== size\) \{ if \(gpu\.size\) newTable\(gpu\.cloth, time, gpu\.view\); gpu\.size = size; \}/);
+});
+test('cloth: on a phone it only sways: fingers never reach the cloth, and it rests while the page scrolls', () => {
+  const src = read('lib/cloth.mjs'), css = read('style.css');
+  assert.match(src, /matchMedia\('\(pointer: coarse\) and \(max-width: 820px\) and \(max-aspect-ratio: 1\/1\)'\)/);
+  assert.match(css, /@media \(max-width:820px\) and \(max-aspect-ratio:1\/1\)\{[\s\S]*?\.cloth-box\.tall\{position:fixed[\s\S]*?\.cloth-box:not\(\.tall\)\{[^}]*height:56\.25vw/);   // the same screens as the phone layout
+  assert.match(src, /if \(!type\.startsWith\('touch'\)\) document\.addEventListener/);
+  assert.match(src, /over = e\.pointerType !== 'touch' && /);
+  assert.match(src, /mode === PHONE && now - scrolled < 160/);
 });
