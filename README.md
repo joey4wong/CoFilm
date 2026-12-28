@@ -11,7 +11,7 @@ A static, browser-only OneDrive movie library. GitHub Pages serves native JavaSc
 - `lib/catalog.mjs`: shared filename parsing, stable library keys, title matching and cache rules.
 - `lib/sync.mjs`: watch state shared between devices (merge rules, saving) and the film list for the ratings job.
 - `style.css`: the one (dark) look.
-- `scripts/ratings.mjs`: IMDb (via Cinemeta), Rotten Tomatoes critics and Douban lookups, run by GitHub Actions.
+- `scripts/ratings.mjs`: IMDb (via Cinemeta), Rotten Tomatoes (critics; audience when there is no critics score) and Douban lookups, run by GitHub Actions.
 - `vendor/movi-player/`: self-hosted copy of the pinned player (`element.js` embeds its WASM; `SOURCE.json` records the SHA-256).
 - `scripts/vendor-movi.mjs`: refreshes that copy. Upgrade with `node scripts/vendor-movi.mjs <version>`, which also updates `MOVI_VERSION` and the checksum in `index.html`; `npm run check` fails if the two or the checksum disagree.
 - `scripts/reviews.mjs`: finds each film's RogerEbert.com review: link from the Internet Archive's address list, critic and headline from the site's RSS feeds, stars (out of four) from Metacritic's critic scores or the film's Wikipedia article. The site refuses automated page requests and forbids copying, so its pages are never fetched and no review text is stored.

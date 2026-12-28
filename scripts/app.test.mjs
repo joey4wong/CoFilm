@@ -377,6 +377,10 @@ test('a film page: year, genre, runtime and 4K on one line, the three ratings be
   assert.match(source,/metaRow\(it, true\)\}\$\{ratingsHtml\(it\)\}/); assert.doesNotMatch(source,/infobox/);
 });
 test('Rotten Tomatoes icon follows the site: rotten under 60%, certified only when the site says so',()=>{
-  const icon=fn('function rtIcon(','// The film\'s review on RogerEbert.com',{}), kind=rt=>icon(rt).match(/rt-(\w+)\.svg/)[1];
+  const rtByAudience=fn('function rtByAudience(','// Rotten Tomatoes\' own icons',{});
+  const icon=fn('function rtIcon(','// The film\'s review on RogerEbert.com',{rtByAudience}), kind=rt=>icon(rt).match(/rt-(\w+)\.svg/)[1];
   assert.deepEqual([{v:'52%'},{v:'59%',c:true},{v:'60%'},{v:'91%',c:false},{v:'89%',c:true},{v:null},undefined].map(kind),['rotten','rotten','fresh','fresh','certified','empty','empty']);
+  // No critics score: the audience's, with the audience's icon. A critics score always wins.
+  assert.deepEqual([{v:null,a:'67%'},{v:null,a:'60%'},{v:null,a:'59%'},{v:'52%',a:'90%'},{v:null,a:null}].map(kind),['popcorn','popcorn','spilled','rotten','empty']);
+  for(const k of ['popcorn','spilled'])assert.match(fs.readFileSync(new URL(`../rt-${k}.svg`,import.meta.url),'utf8'),/^<svg /);
 });
