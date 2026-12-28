@@ -1,0 +1,9 @@
+{
+  "package": "@giuseppe-scotto-lavina/html-in-canvas-polyfill",
+  "version": "1.1.22",
+  "file": "dist/plugins/cloth.esm.js",
+  "repository": "https://github.com/GiuseppeScottoLavina/html-in-canvas-polyfill",
+  "license": "MIT",
+  "sha256": "dc38e5980783f5b31a34a146e309d74121375731bcee0324923f57631c8df46a",
+  "changes": "none"
+}
